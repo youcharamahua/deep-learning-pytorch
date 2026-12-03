@@ -1,12 +1,175 @@
+% Compile from the repository root with XeLaTeX.
 \PassOptionsToPackage{fontset=fandol}{ctex}
-\documentclass[cn]{elegantpaper}
-\title{从感知机到图像分类}\author{深度学习基础}\date{第一章}\begin{document}\maketitle
-\section{一条边界与多层网络}
-感知机以 $w^\top x+b$ 的符号分类。AND 的两个输入均为 1 时才输出正类。XOR 的正例落在对角线上，单条直线无法将它们与两个负例隔开。MLP 用多个隐藏单元和非线性激活组合边界。先跑四点实验，再分别改变隐藏层宽度和学习率，记录四个预测。
-\section{观察卷积核}
-卷积层在每个局部窗口重复使用同一组权重。Sobel 横向差分在竖直边缘处响应强，纵向差分相反。观察猫照片的窗框与耳廓；把卷积核取反，再试单位核和均值核。色标以零为中心，比较绝对强度需看数值。
-\section{手写数字对照实验}
-MLP 展平 $28\times28$ 灰度图，CNN 保留邻域，经两次池化得到 $7\times7$ 特征图。用相同训练子集、批次顺序、Adam 和三轮训练比较架构。验证集用于选择参数；确定参数后报告官方测试集准确率，给八张图同时标注真值、MLP 和 CNN 预测。
-\section{猫狗二分类}
-阅读随附 Parkhi 等人的《Cats and Dogs》。按官方物种标注将猫映射为 0、狗映射为 1。只在 \texttt{MyCatAndDogNet} 内定义卷积网络和前向传播。输入为 $N\times3\times96\times96$，输出为 $N\times2$。交叉熵接受原始分数；Adam 根据梯度更新权重。默认学习率 0.001、批量 64、训练三轮。提交模型定义、验证记录、测试准确率、多数类基线和解释。
+\documentclass[cn,11pt,a4paper]{elegantpaper}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{caption}
+\definecolor{ink}{HTML}{214D64}
+\definecolor{warm}{HTML}{B64C32}
+\tikzset{unit/.style={draw=ink,rounded corners=2pt,fill=ink!5,align=center,minimum height=9mm,inner sep=5pt},flow/.style={-{Stealth},thick,ink}}
+\newcommand{\picnote}[1]{\captionof{figure}{#1}}
+\title{从四个点到一张猫的照片}
+\author{深度学习基础 · 第一课}
+\date{}
+\begin{document}
+\maketitle\vspace{-6mm}\enlargethispage{1.7\baselineskip}
+把一张手写的“7”向右挪两个像素，人往往还是一眼就能认出来。可是在计算机里，这个动作改变了许多输入值：原先亮着的像素暗了，邻近的像素亮了。怎样让一个模型既能区分不同的笔画，又能认出出现在不同位置的同一笔画？先把图像缩小成一个只有两个输入的问题，看看最简单的神经元能做到哪一步。
+
+\section{感知机能把哪几个点分开？}
+设两个开关的状态分别为 $x_1,x_2\in\{0,1\}$。如果要在两个开关均接通时点亮灯，可以把输入相加，再检查结果是否达到阈值。早期的阈值神经元（McCulloch--Pitts 模型）就抓住了这个朴素的想法。感知机（perceptron）更进一步：给它带标签的样本，权重便可以随错误的预测而调整。写成式子，先算 $z=w_1x_1+w_2x_2+b$，再令 $\hat y=\mathbf1[z\geq0]$。权重表示每个输入对总分的贡献，偏置 $b$ 决定这道门槛放在哪里。
+
+取 $w_1=w_2=1,\ b=-1.5$。对 $(1,0)$，总分为 $-0.5$，灯灭；对 $(1,1)$，总分为 $0.5$，灯亮。图~\ref{fig:boundary} 左侧的直线就是 $z=0$。改变偏置会平移这条线，改变两个权重的比例会转动它。现在只改亮灯规则：恰有一个开关接通才亮。这就是异或（XOR）。
+\begin{center}
+\begin{tikzpicture}[scale=1.55]
+\foreach \shift/\mode/\titletext in {0/0/AND,3/1/XOR}{
+\begin{scope}[xshift=\shift cm]
+\draw[->,gray] (-.22,0)--(1.48,0) node[right] {$x_1$};
+\draw[->,gray] (0,-.22)--(0,1.42) node[above] {$x_2$};
+\ifnum\mode=0 \draw[warm,thick] (.19,1.31)--(1.31,.19);
+\else \draw[gray,dashed] (0,0)--(1,1) (0,1)--(1,0); \fi
+\foreach \x/\y in {0/0,0/1,1/0,1/1}{
+\pgfmathtruncatemacro{\on}{\mode==0 ? \x*\y : mod(\x+\y,2)}
+\ifnum\on=1 \filldraw[ink] (\x,\y) circle (2pt); \else \draw[ink,fill=white,thick] (\x,\y) circle (2pt); \fi}
+\node at (.53,-.34) {\titletext};
+\end{scope}}
+\end{tikzpicture}
+\picnote{实心点表示灯亮。左图直线把唯一的正例单独划出；右图两对同类点连成的线段在中心相交。}\label{fig:boundary}
+\end{center}
+为什么右图怎么转都没用？如果两个正例都处在直线的正侧，它们的中点也一定处在正侧。两个负例的中点却是同一个 $(0.5,0.5)$。它不能同时落在两侧。这里即使把训练时间增加十倍，模型可画出的边界仍是一条直线。
+
+\subsection*{感知机怎样从一次错误中学习？}
+给类别换一套便于计算的记号，正类记作 $t=+1$，负类记作 $t=-1$。若样本落到边界上或错误的一侧，即 $t(w^\top x+b)\leq0$，就按 $w\leftarrow w+\eta tx,\ b\leftarrow b+\eta t$ 调整一次。为看清方向，设起点为 $w=(0,0),b=0$，给入正例 $(1,1)$，步长取 1。更新后 $w=(1,1),b=1$，该样本得分由 0 升到 3。接下来的负例还会把边界推回来。这条更新规则解释了权重如何从数据中获得，也解释了 XOR 为什么会让一组权重顾此失彼。
+\clearpage
+\section{多层感知机怎样绕过一条直线的限制？}
+先想一种可以手算的解法。令 $s=x_1+x_2$，四个输入对应的 $s$ 只能为 $0,1,2$。XOR 只希望中间的 1 点亮。我们可以造两条会“拐弯”的响应，再让其中一条抵消另一条。取激活函数 $\mathrm{ReLU}(u)=\max(0,u)$，设
+\[
+ h_1=\mathrm{ReLU}(s),\qquad h_2=\mathrm{ReLU}(s-1),\qquad r=h_1-2h_2 .
+\]
+当 $s=0$，两个隐藏单元都不响应；当 $s=1$，只有 $h_1$ 响应；当 $s=2$，第一项为 2，第二项恰好减去 2。于是 $r$ 依次为 $0,1,0$。这就是一个能表示 XOR 的多层感知机（multilayer perceptron，MLP）。
+\begin{center}
+\begin{tikzpicture}[x=1.25cm,y=.8cm]
+\foreach \xx/\lbl/\type in {0/{$h_1$}/1,3.4/{$h_2$}/2,6.8/{$r$}/3}{
+\begin{scope}[xshift=\xx cm]
+\draw[->,gray] (-.1,0)--(2.38,0) node[right] {$s$};
+\draw[->,gray] (0,-.1)--(0,2.35) node[above] {\lbl};
+\foreach \i in {1,2}{\node[below] at (\i,0){\small\i};}
+\ifnum\type=1 \draw[ink,very thick] (0,0)--(2,2);\fi
+\ifnum\type=2 \draw[warm,very thick] (0,0)--(1,0)--(2,1);\fi
+\ifnum\type=3 \draw[ink,very thick] (0,0)--(1,1)--(2,0);\fi
+\end{scope}}
+\end{tikzpicture}
+\picnote{顺着三个横轴比较 $s=2$ 处的高度。最后一图的下降来自输出层对第二个隐藏单元赋予负权重。}
+\end{center}
+
+在一般的 MLP 中，隐藏层写作 $h=\sigma(W_1x+b_1)$，输出层写作 $z=W_2h+b_2$。如果删去 $\sigma$，把两式代入就得到 $z=(W_2W_1)x+(W_2b_1+b_2)$，层数再多也能折叠为一次仿射变换。图中的转折点正是激活函数带来的。Notebook 的玩具实验改用平滑的 $\tanh$，让网络从四对输入和标签中自行学习权重。两种写法解决的是同一个几何问题。
+
+\subsection*{隐藏层宽度和学习率分别改变什么？}
+在 Notebook 中，第一层把两个输入变成 8 个隐藏响应，最后一层为类别 0 和 1 各输出一个分数。取分数最大的下标，就是预测类别。把宽度减到 1，相当于只给后一层一种隐藏响应可用。保留宽度 8、把学习率从 0.03 调到 0.001，则每步调整通常变小。比较实验时固定种子和 300 次更新，记下四个预测；再单独延长小学习率那组的训练。这样可以分辨有限步数内学得慢与结构本身受限这两种情况。
+
+\clearpage
+\section{一次预测怎样改变一个权重？}
+网络为猫和狗给出两个原始分数 $z=(2,0)$，训练时怎样判断这次预测错得多严重？Softmax 把两个分数变成和为 1 的概率。若顺序是猫、狗，猫的概率为 $e^2/(e^2+1)\approx0.881$。交叉熵（cross entropy）取真实类别 $y$ 的概率 $p_y$，计算 $L=-\log p_y$。同样的两个分数，如果照片真是猫，损失约为 $0.127$；如果真是狗，损失约为 $2.127$。模型很有把握的时候猜错，付出的代价更大。
+
+现在追踪一个权重。为便于手算，暂时只用一维线性模型 $\hat y=wx$ 和平方损失 $L=(\hat y-y)^2/2$。给定输入 $x=2$、目标 $y=3$，起始权重为 1。从左往右计算预测为 2，损失为 0.5。从右往左，损失对预测的导数是 $\hat y-y=-1$，预测对权重的导数是 $x=2$。链式法则把两段相乘，得到 $\partial L/\partial w=-2$。
+\begin{center}
+\begin{tikzpicture}[node distance=14mm]
+\node[unit](w){权重 $w=1$};\node[unit,right=of w](p){预测 $\hat y=2$};\node[unit,right=of p](l){损失 $L=0.5$};
+\draw[flow](w)--node[above]{\small $\times\,2$}(p);\draw[flow](p)--node[above]{\small 与 3 比较}(l);
+\draw[flow,warm] (l.south) to[bend left=22] node[below]{\small 回传 $-1$} (p.south);
+\draw[flow,warm] (p.south) to[bend left=22] node[below]{\small 再乘 $2$} (w.south);
+\end{tikzpicture}
+\picnote{顺向得到数值，逆向沿同一张计算图累乘局部导数。橙色箭头止于梯度；更新权重是优化器随后执行的操作。}
+\end{center}
+梯度是局部变化率。负梯度指出在当前位置令损失下降的方向，学习率决定沿它走多远。试着用最简单的梯度下降走一步。学习率 $\eta=0.1$ 时，$w_{\rm new}=1-0.1(-2)=1.2$。重新预测得 $2.4$，损失降为 $0.18$。在真正的网络里，一个权重往往通过多条路径影响损失，需要把各条路径的贡献相加。反向传播沿计算图复用中间结果，PyTorch 的自动求导负责完成这件事。
+
+\subsection*{回到训练循环}
+一个批次的图像送入网络，得到每张图的原始分数（logits）。\texttt{cross\_entropy} 可以直接接收这些分数和整数标签，内部完成对数概率的计算。接下来，\texttt{zero\_grad()} 清除上次留下的梯度，\texttt{loss.backward()} 计算本次梯度，\texttt{optimizer.step()} 才会改动参数。课堂使用 Adam，它还保存梯度及梯度平方的移动平均，以调整不同参数的更新幅度。一个批次对应一次更新；整个训练集遍历一遍才算一轮（epoch）。
+
+\clearpage
+\section{从九次乘法看懂卷积}
+把 MNIST 的 $28\times28$ 图像展平后，MLP 可以给每个位置分配独立权重。假设某个隐藏单元学会识别左上角的一段竖线，这些权重对右下角的输入并无相同约束。卷积层换了一种安排：用一个小窗口观察邻近像素，将同一组权重移到每一个位置。窗口覆盖的局部区域决定了这个输出能看到什么；移动时反复使用相同权重，称为权值共享（weight sharing）。
+
+先在纸上做一次 Notebook 里的 \texttt{conv2d}。下面是理想的竖直边缘，左黑右白，灰度已缩放到 $[0,1]$。将窗口与 Sobel-x 核的对应位置相乘，再把九项求和。PyTorch 在这里使用互相关的约定，核按图示方向直接参与运算。
+\begin{center}
+\begin{tikzpicture}
+\foreach \i in {0,1,2}{\foreach \j in {0,1,2}{
+\ifnum\i=2 \fill[white] (\i*.57,\j*.57) rectangle ++(.57,.57);
+\node at (\i*.57+.285,\j*.57+.285){1};
+\else \fill[ink!76] (\i*.57,\j*.57) rectangle ++(.57,.57);
+\node[text=white] at (\i*.57+.285,\j*.57+.285){0};\fi}}
+\draw[step=.57,gray] (0,0) grid (1.71,1.71);
+\node at (.85,-.37){输入窗口};
+\node at (2.55,.85){$\odot$};
+\node at (4.28,.85){$\displaystyle\begin{pmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{pmatrix}$};
+\node at (4.28,-.37){Sobel-x};
+\draw[flow] (5.8,.85)--node[above]{求和}(7.2,.85);
+\node[unit] at (8.1,.85){$+4$};
+\end{tikzpicture}
+\picnote{只有核的最右一列乘到了白色像素，所以响应为 $1+2+1=4$。左右镜像输入，响应变成 $-4$；在一整块白色区域内，正负权重抵消，输出为零。}
+\end{center}
+把核向右挪一格，再求一次和，就得到特征图上相邻的输出。步幅（stride）决定每次挪几格，填充（padding）决定贴近图像边缘时窗口从哪里取数。若输入宽 $W$、核宽 $K$、两侧各填充 $P$、步幅 $S$，核内采样间隔为 1，则
+\[
+ W_{\rm out}=\left\lfloor\frac{W+2P-K}{S}\right\rfloor+1 .
+\]
+代入 $28,3,1,1$ 得 $28$。猫照片实验复制最外侧像素做填充，能避免黑色填充在亮背景边缘制造强烈的假响应。MNIST 模型则使用 \texttt{padding=1} 的默认零填充。
+
+彩色输入还要沿通道求和。一个 RGB 输入、16 个输出通道的 $3\times3$ 卷积层有 $16(3\cdot3\cdot3+1)=448$ 个参数，括号里的 1 是每个输出通道的偏置。图像变宽，输出位置会增多，运算量随之增加，这 448 个参数却可以继续使用。固定 Sobel 核方便我们解释某种边缘；训练 CNN 时，核中每个数都可通过上一节的梯度更新。
+
+\clearpage
+\section{在猫的耳廓、胡须和窗框上读特征图}
+照片里的窗框给我们提供了一条很容易观察的边。先看原图，找出一段接近竖直的轮廓。穿过这段轮廓时，左右两个位置的亮度差别大，上下移动时亮度变化较缓。于是沿水平方向做差的 Sobel-x，会在这段\emph{竖直}轮廓上产生较强响应。核名中的 $x$ 指求差方向；先说清沿哪边移动，再看图，比记“横边”“竖边”可靠。
+\begin{center}
+\includegraphics[width=\linewidth]{ch01/figures/filter-comparison.jpg}
+\picnote{课程照片的实际滤波结果。从左到右为灰度输入、横向差分、纵向差分、拉普拉斯响应。中性浅色附近代表响应接近零，两种有色区域标出相反的符号。各响应图分别按自身最大绝对值缩放。}
+\end{center}
+沿着耳朵斜边走一圈。它在水平和竖直方向上都有亮度变化，所以两张 Sobel 图都能描出它的一部分。再看最后一幅：拉普拉斯核的中心为 $-4$，上下左右各为 $1$；某点四邻域的平均值与它越接近，总和越接近零。局部亮暗转折、细毛发和噪声都可能留下响应，因此“边缘多”不能直接解释成“特征好”。
+
+\subsection*{为什么有的核保留亮度，有的核只留下轮廓？}
+对常值为 $c$ 的区域，输出等于 $c\sum_{ij}K_{ij}$。Sobel 核的系数和为 0，均匀背景被抵消；中心为 1、其余为 0 的单位核直接复制中心值；九个系数均为 $1/9$ 的均值核会保留均匀背景，但把细线和邻域平均，线条因此变淡。先用这个等式预测输出，再改 Notebook 中的核。
+
+最后把 Sobel-x 每个系数乘以 $-1$。线性运算决定了所有响应也会乘以 $-1$，所以同一处轮廓的两种颜色交换，位置保持不动。若把所有系数乘以 2，由于本实验每图单独缩放色域，图上颜色可能看似相同。此时比较 \texttt{response.abs().max()} 才能看到幅度翻倍。这也是读实验图片时需要检查色标的一个例子。
+
+\clearpage
+\section{把局部响应接成一个数字分类器}
+有了第一层的边缘响应，下一层就能组合相邻位置和多个通道的信息。某个输出受原图哪些像素影响，称为它的感受野（receptive field）。步幅均为 1、无空洞时，一层 $3\times3$ 卷积覆盖 $3\times3$；再接一层，同一输出最多可受 $5\times5$ 区域影响，因为第二层读取的九个位置各自又向外延伸一格。能看到这么大，只说明存在相应连接，实际学到的特征仍取决于权重。
+
+池化（pooling）进一步汇聚邻近响应。例如窗口 $\left(\begin{smallmatrix}0&2\\1&5\end{smallmatrix}\right)$ 的最大池化结果是 5，平均池化结果是 2。前者保留最强的一次响应，后者反映整体水平。使用不重叠的 $2\times2$ 窗口时，宽和高各减半，也会丢掉窗口内的精确位置。下面把这些运算接到一起，沿箭头追踪一张 MNIST 图。
+\begin{center}
+\begin{tikzpicture}[node distance=5mm]
+\node[unit](i){输入\\$1\times28^2$};\node[unit,right=of i](a){卷积＋ReLU\\$16\times28^2$};
+\node[unit,right=of a](b){池化\\$16\times14^2$};\node[unit,right=of b](c){卷积＋ReLU\\$32\times14^2$};
+\node[unit,right=of c](d){池化\\$32\times7^2$};
+\foreach \u/\v in {i/a,a/b,b/c,c/d}{\draw[flow](\u)--(\v);}
+\end{tikzpicture}
+\picnote{每个格子写“通道数 $\times$ 空间大小”，省略批次轴。右端展平成 $32\cdot7\cdot7=1568$ 个数，再经线性层输出十个分数。ReLU 将负响应置零，保持张量形状。}
+\end{center}
+算一算两个模型把参数花在了哪里。MLP 首层占 $784\cdot128+128=100480$ 个；输出层再占 $128\cdot10+10=1290$ 个。CNN 的两层卷积分别占 $(9+1)16=160$ 和 $(16\cdot9+1)32=4640$ 个；最后的线性层占 $1568\cdot10+10=15690$ 个。池化和展平在此均无可学习参数。尽管 CNN 有更多处理步骤，它的总参数量约为这套 MLP 的五分之一。
+
+\subsection*{从训练集到测试集}
+本课从官方训练集固定取 12000 张用于更新参数，另取互不重叠的 2000 张观察训练进度。两模型都用 Adam、学习率 0.001、批量 64 和相同顺序的训练批次，运行三轮。最后只用官方 10000 张测试图比较选定的模型。若每次改宽度都按测试准确率挑选，测试数据便间接参与了模型选择，因此调参时先看验证集。
+
+\begin{center}\begin{tabular}{lrrr}\toprule
+模型&参数量&第三轮验证准确率&测试准确率\\\midrule
+MLP&101770&93.00\%&93.11\%\\
+CNN&20490&96.10\%&96.51\%\\\bottomrule
+\end{tabular}\end{center}
+测试准确率高了 3.40 个百分点，在这批测试图上相差 340 个正确预测。Notebook 展示的前八张两者都答对了；只看这八张，反而看不出总体差异。一个更有解释力的后续观察，是找出两模型预测不同的图片，检查笔画断裂或位置偏移是否经常出现在其中。
+
+\clearpage
+\section{把数字分类的经验带到猫狗照片上}
+手写数字的主体通常居中，背景也比较简单。真实猫狗照片多了拍摄距离、毛色、姿态和杂乱背景。随课论文《Cats and Dogs》研究的是细粒度品种识别，Oxford-IIIT Pet 的标注同时告诉我们物种与品种。在这次作业里，先利用较粗的标签回答一个问题：照片里的动物是猫还是狗？这样可以专心检查数据、网络和训练循环能否正确配合。
+
+打开官方划分中的一行，文件主名后依次是类别编号、物种编号和该物种内的品种编号。Notebook 读取第三个字段，将原始物种 1、2 映射为猫 0、狗 1。每张图读入后转 RGB、缩放至 $96\times96$；一个批次的形状因此为 $[N,3,96,96]$。训练与验证分别使用官方 trainval 中的 2944、736 张，测试保留官方 test 的 3669 张。这个划分让同一张照片不会同时出现在更新和评估环节。
+
+\subsection*{怎样自己设计 \texttt{MyCatAndDogNet}？}
+先在纸上标出三个位置：输入有三个通道，卷积块产生若干特征图，最后每张图需要两个原始分类分数。假设在某处用步幅为 2 的池化，将 $96$ 减到 $48$；再做一次同样的池化，宽和高就变为 $24$。若保留 $C$ 个通道，展平后线性层要接收 $C\cdot24^2$ 个数。另一个选择是用自适应池化把空间尺寸固定下来，再连接分类头。试着据此决定自己的通道数和分类头，把各层写在构造函数里，把数据经过这些层的顺序写在 \texttt{forward} 里。
+
+用两张全零的模拟输入先跑一次。输出应为 $[2,2]$，每行对应一张图，每列对应一个物种。如果在矩阵乘法时报尺寸不匹配，先打印展平前的形状，按上一段重算；如果所有输出数相同，观察真实输入上不同样本的分数，再检查标签和参数更新。形状通过后才值得花时间跑完整训练。
+
+\subsection*{怎样判断模型真的在识别动物？}
+假设模型把每一张图都判成狗。它会认出所有狗，也会漏掉所有猫。可见一个总分会把两种完全不同的表现加在一起。只猜占多数的物种，在本课测试集也能得到约 $67.76\%$ 的准确率。一个模型如果恰好达到这个数，先统计它到底预测了多少只猫和多少只狗，再检查按物种分开的正确率。改动网络后观察验证记录；确定配置，再用独立测试集报告结果。这样，一份包含错例的报告往往比只写一个百分比更能说明你学到了什么。
+
+\paragraph{课后记录}保留 XOR 改参前后的四个预测，解释一个卷积核对窗框的响应；记录 MNIST 的两组准确率与八图预测；最后提交补全的猫狗网络、训练记录与多数类对照。
+
+\paragraph{延伸阅读}LeCun 等，\href{https://doi.org/10.1109/5.726791}{Gradient-Based Learning Applied to Document Recognition}（1998），可对照其手写识别网络与本课 CNN。Parkhi 等，\href{https://www.robots.ox.ac.uk/~vgg/data/pets/}{Cats and Dogs}（2012），重点读数据与标注部分。
 \end{document}
