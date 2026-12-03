@@ -1,14 +1,12 @@
 \PassOptionsToPackage{fontset=fandol}{ctex}
 \documentclass[cn]{elegantpaper}
-\title{第 01 章\quad 二维卷积与特征图}
-\author{深度学习基础}
-\date{课程计划讨论稿}
-\begin{document}
-\maketitle
-\section*{本章拟练习的能力}
-手算一个小卷积核的输出，再用 nn.Conv2d 核对数值和形状。
-\section*{基础知识讲稿}
-待目录确认后补入本章所需的概念、示例与易错点。
-\section*{任务描述}
-待编写各题的输入、操作要求与验收方法。在同目录的 \texttt{practice.ipynb} 中按题号作答。
+\title{从感知机到图像分类}\author{深度学习基础}\date{第一章}\begin{document}\maketitle
+\section{一条边界与多层网络}
+感知机以 $w^\top x+b$ 的符号分类。AND 的两个输入均为 1 时才输出正类。XOR 的正例落在对角线上，单条直线无法将它们与两个负例隔开。MLP 用多个隐藏单元和非线性激活组合边界。先跑四点实验，再分别改变隐藏层宽度和学习率，记录四个预测。
+\section{观察卷积核}
+卷积层在每个局部窗口重复使用同一组权重。Sobel 横向差分在竖直边缘处响应强，纵向差分相反。观察猫照片的窗框与耳廓；把卷积核取反，再试单位核和均值核。色标以零为中心，比较绝对强度需看数值。
+\section{手写数字对照实验}
+MLP 展平 $28\times28$ 灰度图，CNN 保留邻域，经两次池化得到 $7\times7$ 特征图。用相同训练子集、批次顺序、Adam 和三轮训练比较架构。验证集用于选择参数；确定参数后报告官方测试集准确率，给八张图同时标注真值、MLP 和 CNN 预测。
+\section{猫狗二分类}
+阅读随附 Parkhi 等人的《Cats and Dogs》。按官方物种标注将猫映射为 0、狗映射为 1。只在 \texttt{MyCatAndDogNet} 内定义卷积网络和前向传播。输入为 $N\times3\times96\times96$，输出为 $N\times2$。交叉熵接受原始分数；Adam 根据梯度更新权重。默认学习率 0.001、批量 64、训练三轮。提交模型定义、验证记录、测试准确率、多数类基线和解释。
 \end{document}

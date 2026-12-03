@@ -1,12 +1,12 @@
-# 深度学习基础 · 14 章计划（讨论稿）
+# 深度学习基础 · 14 章课程计划
 
-直接从图像卷积开始，在训练第一个 CNN 时补齐张量、梯度与训练循环，再进入迁移学习和序列模型。
+第一章从感知机、MLP 和卷积实验起步，用 MNIST 对照两种模型，再在 Oxford-IIIT Pet 上编写自己的 CNN。后续章节逐项深入训练与模型设计。
 
-每章先读 handout.pdf，再在 practice.ipynb 中按题号作答。当前 PDF 为讲稿样张，正式任务在方案确认后编写。
+每章先读 handout.pdf，再在 practice.ipynb 中按题号作答。第一章可直接使用，第 2–14 章为后续计划。
 
 | 章 | 主题 | 拟练习的能力 |
 |---|---|---|
-| [01](ch01/) | 二维卷积与特征图 | 手算一个小卷积核的输出，再用 nn.Conv2d 核对数值和形状 |
+| [01](ch01/) | 感知机、MLP 与 CNN | 猫照片滤波、MNIST 双模型对照、Oxford-IIIT Pet 二分类 |
 | [02](ch02/) | 搭建 CNN 分类器 | 串联卷积、激活、池化与分类头，跟踪每一层的张量维度 |
 | [03](ch03/) | 训练一个 CNN | 用 DataLoader、交叉熵和 autograd 写训练循环，先拟合一个小批次 |
 | [04](ch04/) | 验证集与错例分析 | 切换训练和评估模式，用混淆矩阵找出易混类别 |
@@ -32,3 +32,9 @@ xelatex -halt-on-error -output-directory=ch01 ch01/handout.tex
 ~~~
 
 仓库内的文档类来自 [ElegantPaper](https://github.com/ElegantLaTeX/ElegantPaper/tree/40275032d6e3073e658038de30a98e1b4785f052)，随附[原许可证](ElegantPaper-LICENSE.txt)。
+
+## 第一章学生包
+
+从 ch01 打开 [Notebook](ch01/practice.ipynb)，配合[讲稿](ch01/handout.pdf)和[随课论文](ch01/CatsAndDogs.pdf)。先安装匹配的 torch 和 torchvision，再安装 requirements.txt。将教师提供的 data 放到仓库根目录，即可离线读取 MNIST/raw、oxford-pets/{images,annotations} 和 examples/cat.jpg。图像与模型预测保存在本地 data/review。
+
+[Oxford-IIIT Pet 数据来源及署名](https://www.robots.ox.ac.uk/~vgg/data/pets/) · [MNIST 数据格式](https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html)

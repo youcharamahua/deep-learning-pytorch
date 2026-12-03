@@ -1,0 +1,5 @@
+torch>=2.5,<3
+torchvision>=0.20,<1
+matplotlib>=3.7,<4
+Pillow>=9
+jupyterlab>=4,<5
