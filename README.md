@@ -38,3 +38,14 @@ xelatex -halt-on-error -output-directory=ch01 ch01/handout.tex
 从 ch01 打开 [Notebook](ch01/practice.ipynb)，配合[讲稿](ch01/handout.pdf)和[随课论文](ch01/CatsAndDogs.pdf)。先安装匹配的 torch 和 torchvision，再安装 requirements.txt。将教师提供的 data 放到仓库根目录，即可离线读取 MNIST/raw、oxford-pets/{images,annotations} 和 examples/cat.jpg。图像与模型预测保存在本地 data/review。
 
 [Oxford-IIIT Pet 数据来源及署名](https://www.robots.ox.ac.uk/~vgg/data/pets/) · [MNIST 数据格式](https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html)
+
+### 第一章复核记录
+
+在 PyTorch 2.7.1、torchvision 0.22.1 和 CUDA 环境下，用 Notebook 默认种子、相同的 12,000 个训练样本、2,000 个验证样本和 3 轮训练得到下表。测试集含 10,000 张图。不同硬件和库版本可能产生小幅差异。
+
+| 模型 | 参数量 | 第 3 轮验证准确率 | 测试准确率 |
+|---|---:|---:|---:|
+| MLP | 101,770 | 93.00% | 93.11% |
+| CNN | 20,490 | 96.10% | 96.51% |
+
+运行后可在学生包的 data/review 中找到 filters.png 和 mnist-predictions.png。前者比较同一张猫照片的三种滤波响应，后者标注八张数字图的真值与两种模型的预测。
