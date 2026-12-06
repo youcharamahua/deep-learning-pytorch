@@ -3,7 +3,7 @@
 \documentclass[cn,11pt,a4paper]{elegantpaper}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
-\usepackage{caption}
+\usepackage{caption,float}
 \definecolor{ink}{HTML}{214D64}
 \definecolor{warm}{HTML}{B64C32}
 \tikzset{unit/.style={draw=ink,rounded corners=2pt,fill=ink!5,align=center,minimum height=9mm,inner sep=5pt},flow/.style={-{Stealth},thick,ink}}
@@ -68,6 +68,18 @@
 \end{center}
 为什么右图怎么转都没用？如果两个正例都处在直线的正侧，它们的中点也一定处在正侧。两个负例的中点却是同一个 $(0.5,0.5)$。它不能同时落在两侧。这里即使把训练时间增加十倍，模型可画出的边界仍是一条直线。
 
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=9mm, every node/.style={font=\small}]
+\node[unit] (x) {输入\\$x_1,x_2$};
+\node[unit,right=of x] (sum) {加权求和\\$z=w_1x_1+w_2x_2+b$};
+\node[unit,right=of sum] (act) {阈值判断\\$z\geq0$？};
+\node[unit,right=of act] (out) {预测\\$\hat y=0$ 或 $1$};
+\foreach \a/\b in {x/sum,sum/act,act/out}{\draw[flow](\a)--(\b);}
+\end{tikzpicture}
+\caption{感知机的计算路径。先把输入乘以权重并加上偏置，得到一个分数；再用零作为分界，给出类别。}
+\end{figure}
+
 \subsection*{感知机的参数更新}
 给类别换一套便于计算的记号，正类记作 $t=+1$，负类记作 $t=-1$。若样本落到边界上或错误的一侧，即 $t(w^\top x+b)\leq0$，就按 $w\leftarrow w+\eta tx,\ b\leftarrow b+\eta t$ 调整一次。为看清方向，设起点为 $w=(0,0),b=0$，给入正例 $(1,1)$，步长取 1。更新后 $w=(1,1),b=1$，该样本得分由 0 升到 3。接下来的负例还会把边界推回来。这条更新规则解释了权重如何从数据中获得，也解释了 XOR 为什么会让一组权重顾此失彼。
 \section{多层感知机与非线性表达}
@@ -100,6 +112,18 @@
 
 如果把图片整体向右移动，展平后的许多位置都发生了变化。全连接层仍然可以从平移样本中学习，但它没有强制不同位置使用同一套局部检测权重。CNN 对图像作出了另一种结构选择 [6]。
 
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=10mm, every node/.style={font=\small}]
+\node[unit] (img) {灰度图\\$28\times28$};
+\node[unit,right=of img] (flat) {展平\\$784$ 个数};
+\node[unit,right=of flat] (hidden) {全连接与 ReLU\\$128$ 个数};
+\node[unit,right=of hidden] (score) {全连接\\$10$ 个分数};
+\foreach \a/\b in {img/flat,flat/hidden,hidden/score}{\draw[flow](\a)--(\b);}
+\end{tikzpicture}
+\caption{Notebook 中的 MNIST 多层感知机。每张图最终得到十个分数；最大的分数对应预测的数字。批次维度在图中省略。}
+\end{figure}
+
 \subsection*{隐藏层宽度与学习率}
 在 Notebook 中，第一层把两个输入变成 8 个隐藏响应，最后一层为类别 0 和 1 各输出一个分数。取分数最大的下标，就是预测类别。把宽度减到 1，相当于只给后一层一种隐藏响应可用。保留宽度 8、把学习率从 0.03 调到 0.001，则每步调整通常变小。比较实验时固定种子和 300 次更新，记下四个预测；再单独延长小学习率那组的训练。这样可以分辨有限步数内学得慢与结构本身受限这两种情况。
 
@@ -119,6 +143,20 @@
 \picnote{顺向得到数值，逆向沿同一张计算图累乘局部导数。橙色箭头止于梯度；更新权重是优化器随后执行的操作。}
 \end{center}
 梯度是局部变化率。负梯度指出在当前位置令损失下降的方向，学习率决定沿它走多远。试着用最简单的梯度下降走一步。学习率 $\eta=0.1$ 时，$w_{\rm new}=1-0.1(-2)=1.2$。重新预测得 $2.4$，损失降为 $0.18$。在真正的网络里，一个权重往往通过多条路径影响损失，需要把各条路径的贡献相加。反向传播沿计算图复用中间结果，PyTorch 的自动求导负责完成这件事。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=6mm, every node/.style={font=\small}]
+\node[unit] (batch) {图像与标签\\一个批次};
+\node[unit,right=of batch] (forward) {前向传播\\模型输出};
+\node[unit,right=of forward] (loss) {交叉熵\\计算损失};
+\node[unit,right=of loss] (grad) {反向传播\\计算梯度};
+\node[unit,right=of grad] (step) {优化器\\更新权重};
+\foreach \a/\b in {batch/forward,forward/loss,loss/grad,grad/step}{\draw[flow](\a)--(\b);}
+\draw[flow,warm] (step.south) -- ++(0,-.45) -| node[pos=.25,below]{下一批使用更新后的权重} (forward.south);
+\end{tikzpicture}
+\caption{一个批次触发一次参数更新。训练前清空已有梯度，之后依次计算损失、梯度并更新参数；遍历完整训练集算一轮。}
+\end{figure}
 
 \subsection*{一次更新与一轮训练}
 用四张图作一个小批次。模型依次输出四组分数，损失函数比较每组分数与对应标签，再取批次平均。反向传播得到的是平均损失对每个参数的梯度，优化器利用这些梯度更新参数。下一批图会产生新的损失和梯度。此前的梯度若没有清除，PyTorch 会在已有梯度上累加 [7]。这就是循环中需要调用 \texttt{zero\_grad()} 的原因。
@@ -160,6 +198,23 @@
 代入 $28,3,1,1$ 得 $28$。猫照片实验复制最外侧像素做填充，能避免黑色填充在亮背景边缘制造强烈的假响应。MNIST 模型则使用 \texttt{padding=1} 的默认零填充。
 
 彩色输入还要沿通道求和。一个 RGB 输入、16 个输出通道的 $3\times3$ 卷积层有 $16(3\cdot3\cdot3+1)=448$ 个参数，括号里的 1 是每个输出通道的偏置。图像变宽，输出位置会增多，运算量随之增加，这 448 个参数却可以继续使用。固定 Sobel 核方便我们解释某种边缘；训练 CNN 时，核中每个数都可通过上一节的梯度更新。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=.48cm,y=.48cm, every node/.style={font=\small}]
+\draw[step=1,gray] (0,0) grid (5,5);
+\fill[ink!18] (0,2) rectangle (3,5);
+\draw[very thick,ink] (0,2) rectangle (3,5);
+\draw[very thick,warm] (1,1) rectangle (4,4);
+\node at (2.5,-.75) {输入图像};
+\draw[flow] (5.5,2.5)--(7.1,2.5);
+\draw[step=1,gray] (7.5,1) grid (10.5,4);
+\fill[ink!35] (7.5,3) rectangle (8.5,4);
+\fill[warm!35] (8.5,2) rectangle (9.5,3);
+\node at (9,-.75) {输出特征图};
+\end{tikzpicture}
+\caption{卷积核滑动示意。蓝色和橙色框各覆盖一个 $3\times3$ 输入窗口，分别计算一个输出格。图中输入为 $5\times5$，核宽 3、步幅 1、无填充，输出为 $3\times3$。}
+\end{figure}
 
 \section{图像滤波与特征图分析}
 照片里的窗框给我们提供了一条很容易观察的边。先看原图，找出一段接近竖直的轮廓。穿过这段轮廓时，左右两个位置的亮度差别大，上下移动时亮度变化较缓。于是沿水平方向做差的 Sobel-x，会在这段\emph{竖直}轮廓上产生较强响应。核名中的 $x$ 指求差方向；先说清沿哪边移动，再看图，比记“横边”“竖边”可靠。
@@ -211,6 +266,22 @@ CNN&20490&96.10\%&96.51\%\\\bottomrule
 Oxford-IIIT Pet 收集了 37 个猫狗品种，每个样本同时提供物种与品种标注 [10, 11]。论文主要讨论更细的品种识别，我们的第一章作业将标签合并为猫和狗，练习网络结构与训练过程。官方提供的 trainval 与 test 清单规定了两个独立集合；Notebook 再从 trainval 中以固定随机种子划出验证集。
 
 这一安排各有用途。训练集参与梯度计算；验证集用于观察训练过程和调整结构；测试集用于配置选定后的最终评价。假如反复根据测试集挑模型，测试结果就会逐渐参与设计，难以保持独立评价的意义。MNIST 同样按训练、验证、测试的顺序使用 [9]。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small}]
+\node[unit] (data) {官方 trainval\\3680 张};
+\node[unit,right=of data] (split) {固定种子\\随机划分};
+\node[unit,right=of split,yshift=7mm] (train) {训练集\\2944 张};
+\node[unit,right=of split,yshift=-7mm] (val) {验证集\\736 张};
+\node[unit,right=of train,xshift=5mm] (model) {CNN 参数\\与结构};
+\node[unit,right=of val,xshift=5mm] (test) {官方 test\\3669 张};
+\draw[flow](data)--(split); \draw[flow](split)--(train); \draw[flow](split)--(val);
+\draw[flow](train)--(model); \draw[flow](val)--(model);
+\draw[flow](model)--(test);
+\end{tikzpicture}
+\caption{猫狗实验的数据流。训练集用于更新参数，验证集用于观察和选择模型。确定配置后，在独立的官方测试集上评价。箭头表示实验顺序。}
+\end{figure}
 
 \subsection*{模型结构与接口}
 先在纸上标出三个位置：输入有三个通道，卷积块产生若干特征图，最后每张图需要两个原始分类分数。假设在某处用步幅为 2 的池化，将 $96$ 减到 $48$；再做一次同样的池化，宽和高就变为 $24$。若保留 $C$ 个通道，展平后线性层要接收 $C\cdot24^2$ 个数。另一个选择是用自适应池化把空间尺寸固定下来，再连接分类头。试着据此决定自己的通道数和分类头，把各层写在构造函数里，把数据经过这些层的顺序写在 \texttt{forward} 里。
