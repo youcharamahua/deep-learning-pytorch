@@ -14,6 +14,17 @@
 
 ### 第 1 讲　图像分类基础与神经网络模型
 
+[第一讲讲义（公开版 PDF）](ch01/handout.pdf) · [讲义源码](ch01/lecture.tex) · [课程排版模板](template/silicon.tex) · [实验脚本](ch01/experiment.py)
+
+公开版保留示意图、数学推导与实验统计。学生包另含原始图片和预测样例。模板根据 Adriano Barbosa 的 [WMPAMS](https://cn.overleaf.com/latex/templates/modelo-artigo-i-workshop-de-matematica-pura-e-aplicada-de-ms/fnykvbyfqsrh)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）改编，重新设计了中文字体、标题区、徽标和页眉页脚。
+
+<details>
+<summary>讲义编译与配图复算</summary>
+
+在 ch01 目录中使用 XeLaTeX 连续编译两次 handout.tex，生成公开版。中文优先使用仿宋和黑体，缺少系统字体时回退到 Fandol 仿宋和黑体。要复算学生包的图片，请准备 PyTorch、NumPy、Pillow 和 Matplotlib，保留 data 下的 MNIST、examples 和 oxford-pets。先运行 python illustrations.py、python plates.py 和 python experiment.py，再在 ch01 下连续两次执行 xelatex -output-directory=../data/review lecture.tex。样本图和含样本的讲义均保存在本地 data/review 中。
+
+</details>
+
 1989 年，LeCun 和同事用美国邮政部门提供的手写邮编数字测试识别系统。他们在[论文摘要](https://papers.neurips.cc/paper/1989/hash/53c3bce66e43be4f209556518c2fcb54-Abstract.html)里并排写了两个数字，错误率为 1%，拒识率约为 9%。
 
 如果只把前一个数字写在黑板上，能不能说机器认对了 99%？先让大家想想，一封信的邮编里有个数字，机器拿不准是 3 还是 8。猜一个，信可能寄错地方。留给人看，分拣员就得多看一封。**机器凭什么选 3？又在什么情况下该把信留下来？**

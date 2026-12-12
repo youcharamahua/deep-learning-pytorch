@@ -1,0 +1,50 @@
+% WMPAMS, Adriano Barbosa, CC BY 4.0. Adapted for Chinese lecture notes.
+% Source: https://cn.overleaf.com/latex/templates/modelo-artigo-i-workshop-de-matematica-pura-e-aplicada-de-ms/fnykvbyfqsrh
+% Changes: rebuilt page style, title block, fonts, captions and footer for XeLaTeX.
+\usepackage[a4paper,left=26mm,right=26mm,top=26mm,bottom=25mm,headheight=16pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage{fontspec,amsmath,amssymb,booktabs,array,graphicx,tikz,fancyhdr,caption}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{unicode-math}
+\setmainfont{TeX Gyre Termes}
+\setmathfont{TeX Gyre Termes Math}
+\setmonofont{TeX Gyre Cursor}[Scale=.88]
+\IfFontExistsTF{FangSong}{\setCJKmainfont{FangSong}[BoldFont=SimHei]\setCJKsansfont{SimHei}\setCJKmonofont{FangSong}}{\setCJKmainfont{FandolFang-Regular}[BoldFont=FandolHei-Regular]\setCJKsansfont{FandolHei-Regular}\setCJKmonofont{FandolFang-Regular}}
+\usepackage[hidelinks,unicode]{hyperref}
+\newcommand{\hei}{\sffamily}
+\newcommand{\smallword}{\fontsize{10.5bp}{14.5bp}\selectfont}
+\newcommand{\coursehead}[3]{%
+\def\coursename{#1}\def\lecnum{#2}\def\lectitle{#3}%
+\hypersetup{pdftitle={#1 第#2讲 #3},pdfauthor={硅基吟游客}}}
+\newcommand{\masthead}[1]{%
+\noindent\begin{minipage}[c]{.78\linewidth}
+{\hei\fontsize{22bp}{31bp}\selectfont\lectitle\par}\vspace{3mm}
+{\fontsize{13bp}{19bp}\selectfont 第\lecnum 讲\quad #1\par}
+\end{minipage}\hfill\begin{minipage}[c]{.20\linewidth}\raggedleft\includegraphics[width=27mm]{../template/mark.png}\end{minipage}\par\vspace{4mm}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\smallword 硅基吟游客\quad\raisebox{.2pt}{\textbar}\quad\coursename}
+\fancyhead[R]{\smallword 第\lecnum 讲\qquad\lectitle}
+\fancyfoot[L]{\smallword\coursename\quad 课程讲义}
+\fancyfoot[R]{\smallword \thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\renewcommand{\footrulewidth}{.25pt}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{3pt}
+\setlength{\abovedisplayskip}{8pt}
+\setlength{\belowdisplayskip}{8pt}
+\setlength{\abovedisplayshortskip}{5pt}
+\setlength{\belowdisplayshortskip}{6pt}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.04}
+\ctexset{section={format=\hei\raggedright\fontsize{16bp}{23bp}\selectfont,number=\lecnum.\arabic{section},aftername=\quad,beforeskip=6pt,afterskip=6pt},subsection={format=\hei\raggedright\fontsize{12.5bp}{18bp}\selectfont,beforeskip=7pt,afterskip=3pt}}
+\captionsetup{hypcap=false,font=small,labelsep=quad,skip=5pt}
+\newcommand{\fig}[1]{\captionof{figure}{#1}}\newcommand{\tabcaption}[1]{\captionof{table}{#1}}
+\newcommand{\topic}[1]{\par\vspace{4pt}\noindent{\hei #1}\quad\ignorespaces}
+\newenvironment{plate}{\par\smallskip\begingroup\centering\smallword}{\par\endgroup\smallskip}
+\newcommand{\nextpage}{\clearpage}
+\newcommand{\work}[1]{\par\medskip\noindent\rule{\linewidth}{.32pt}\par\nobreak\noindent{\hei 随堂练习}\quad #1\par}
+\newcommand{\R}{\mathbb R}
+\newcommand{\relu}{\operatorname{ReLU}}
+\newcommand{\T}{^{\mathsf T}}
+\AtBeginDocument{\fontsize{12bp}{18.0bp}\selectfont\setlength{\parindent}{2em}}
+\raggedbottom
+\tikzset{>=Stealth,every node/.style={font=\smallword,inner sep=2pt},stage/.style={draw,minimum height=9mm,inner xsep=3mm}}
