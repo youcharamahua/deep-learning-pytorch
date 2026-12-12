@@ -47,6 +47,23 @@ for key in ("linear", "mlp", "cnn"):
         original, moved = (torch.cat([net(batch) for batch in a.split(64)]).argmax(1)
                            for a in (ds,right))
         pred.append(original)
+        if key == "mlp":
+            # Trace a real hidden unit on validation sample 12017 (label 3).
+            sample = ds[17:18]
+            a = net[:2](sample)[0]
+            h = a.relu()
+            z = net[3](h)
+            diff = net[3].weight[3] - net[3].weight[2]
+            j = int((h * diff).argmax())
+            muted = h.clone()
+            muted[j] = 0
+            q = net[3](muted)
+            print("unit, input, difference in weights, contribution, original/ablated margin",
+                  j, float(a[j]), float(diff[j]), float(h[j] * diff[j]),
+                  float(z[3] - z[2]), float(q[3] - q[2]))
+            print("active, inactive, predictions", int((a>0).sum()), int((a<=0).sum()),
+                  int(z.argmax()), int(q.argmax()))
+            assert torch.allclose((z[3]-z[2]) - (q[3]-q[2]), h[j]*diff[j], atol=1e-5)
         print(key, "parameters", sum(p.numel() for p in net.parameters()),
               "correct", (original==truth).sum().item(),
               "before and after", *[int(((p==truth)&valid).sum()) for p in (original,moved)],

@@ -78,85 +78,267 @@
 第一行看漏判，第二行看误报。原图中找到了 $1080/1123\approx96.2\%$ 的 1，但被判为 1 的图里，真正的 1 只占 $1080/(1080+1938)\approx35.8\%$。这两个比例的分母不同。前者叫召回率，后者叫精确率。
 \nextpage
 
-\section{感知机的学习规则与决策边界}
-遇到加号时，我们知道应该给横向伸出的笔画扣分。面对几百个像素、几千个错例，能否让机器根据错判调整权重？Rosenblatt 在 1958 年研究了感知机的学习问题 \cite{perceptron}。下面用一个二维例子说明常用的感知机更新规则。
-
-\subsection*{一次错判怎样改变下一次判别}
-取 $x_1$ 为中间一列的笔画格数，$x_2$ 为左右两列的笔画格数之和。图甲对应 $(3,0)$，图丙对应 $(3,2)$。令 $w=(1,0)\T$，$b=-1.5$。两张图都得 $1.5$ 分，但丙的标签为 $y=-1$。对错判样本，取学习率 $\eta>0$，更新
-\begin{equation}
- w'=w+\eta yx,\qquad b'=b+\eta y .
-\end{equation}
-为什么乘上标签？正例被拒绝时，得分应该升高；负例被接受时，得分应该降低。把更新式代回同一个样本的得分，得到
-\begin{align}
- s'(x)&=(w+\eta yx)\T x+b+\eta y
-       =s(x)+\eta y(\|x\|^2+1),\notag\\
- y s'(x)-y s(x)&=\eta(\|x\|^2+1)>0 .
-\end{align}
-末尾的 1 来自偏置更新。带标签的得分一定提高，一步能否跨过分界线，还取决于原来错了多少和步子迈多大。
-
-用丙做一次更新，取 $\eta=0.12$，得 $w'=(0.64,-0.24)\T$，$b'=-1.62$。现在甲得 $0.30$ 分，丙得 $-0.18$ 分。两者终于分开了。
+\section{感知机的判别函数与学习规则}
+\subsection*{特征的选择与线性判别}
+如果把上一页的门槛从 1020 调到 1500，误报会少一些。再往上调，能不能只留下真正的 1？下面这两张图给出了一个很干脆的回答。
 \begin{plate}
-\begin{tikzpicture}[x=1cm,y=.66cm]
-\foreach \o/\name in {0/更新前,7/更新后}{
-\begin{scope}[shift={(\o,0)}]
-\draw[->](-.35,0)--(4.5,0)node[right]{$x_1$};\draw[->](0,-.35)--(0,3.5)node[above]{$x_2$};
-\draw[dotted] (0,2)node[left]{2}--(3,2)--(3,0)node[below]{3};
-\fill (3,0) circle[radius=2pt] node[above right]{甲};
-\draw[thick] (3,2) circle[radius=2.8pt] node[above left]{丙};
-\node at (2,-.95){\name};
-\end{scope}}
-\draw[thick](1.5,-.2)--(1.5,3.4);
-\draw[thick](9.456,-.2)--(10.806,3.4);
-\end{tikzpicture}
-\fig{实线上的得分为零。右图中甲在直线右边，丙在左边。}
+\edition{\begin{tikzpicture}
+\foreach \file/\xx/\name in {14/0/A,7862/3.45/B}{
+\node[inner sep=0] at (\xx,0){\pic{28mm}{digit\file}};
+\foreach \d in {-.4,0,.4}{
+\draw[white,line width=1.6pt] (\xx+\d,-.4) rectangle ++(.1,.8);
+\draw[black,line width=.45pt] (\xx+\d,-.4) rectangle ++(.1,.8);}
+\node at (\xx,-1.73){$\name$};}
+\end{tikzpicture}\hspace{3mm}}{}%
+\begin{tabular}{lrrr}\toprule
+样本与标签&左列&中列&右列\\\midrule
+$A$（数字 1）&0&2040&0\\
+$B$（数字 8）&2040&2040&1466\\\bottomrule
+\end{tabular}
+\fig{MNIST 测试集索引 14 和 7862。三列分别取第 10、14、18 列的第 10 至 17 行。}
 \end{plate}
-\work{把学习率改为 $0.2$。即使丙已经分对，甲会不会也被拒绝？先预测，再把新权重代回两个点。}
+单看中列，两张图都得了满分。门槛不超过 2040，两张一起通过。门槛超过 2040，两张一起落选。只把中列的和交给分类器，连输入都完全相同，换多复杂的函数也分不开。我们丢掉了有用的信息。
+
+\subsection*{权重与偏置的由来}
+把中列亮度之和除以 2040，记作 $x_1$。把左右两列亮度之和除以 4080，记作 $x_2$。这样，两种读数都落在 $[0,1]$。记 $r=3506/4080\approx0.8593$，则 $x_A=(1,0)\T$，$x_B=(1,r)\T$。
+
+先作一个简单的约定。中列每亮一点，就给数字 1 增加一份支持。两侧也很亮时，就扣掉一些分数。假设每增加一个单位的读数，分数都改变固定的量，分别记为 $w_1,w_2$。把两部分贡献相加，再与门槛 $\tau$ 比较，就得到
+\begin{equation}
+ w_1x_1+w_2x_2\ge\tau
+ \quad\Longleftrightarrow\quad
+ s(x)=w\T x+b\ge0,\qquad b=-\tau .
+\end{equation}
+这就是线性打分的假设。保持 $x_1$ 不变，$x_2$ 增加 $0.1$，分数总会改变 $0.1w_2$。若 $w_2<0$，两侧的亮度就起到扣分作用。偏置让我们能单独移动门槛。没有偏置，分界线 $w\T x=0$ 必须经过原点。
+
+先沿用旧规则 $w=(1,0)\T$、$b=-0.5$。两张图都得 $0.5$ 分。把分数按零点切成两类，就得到了一个感知机。接下来要从错例中学出权重。
 \nextpage
 
-\section{多层感知机与非线性表示}
-\subsection*{一个线性分类器无法解决的任务}
-设左右各有一个观察框，框中有笔画就记作 1。暂时只问“是否恰好有一处亮”。这个人为简化的任务叫异或。两个正例是 $(1,0)$ 和 $(0,1)$，两个负例是 $(0,0)$ 和 $(1,1)$。
+\subsection*{由错判样本推导参数更新方向}
+Rosenblatt 在 1958 年研究了感知机的学习问题 \cite{perceptron}。下面从一个具体目标出发，推导常用的更新规则。给定一张分错的图，若只允许把参数改动一点，怎样改才能让它的分数朝正确的方向移动得最多？
+
+\topic{第一步\quad 把两种错误写成同一个目标}真正的 1 被拒绝时，希望分数升高。其他数字被当成 1 时，希望分数降低。把正例标签记为 $y=+1$，负例记为 $y=-1$。两种情形都可以写成“让 $m=y\,s(x)$ 增大”。例如刚才的 8 得了 $0.5$ 分，它的 $m=-0.5$。把得分降到 $-0.1$，$m$ 就升到 $0.1$，判断也改对了。
+
+\topic{第二步\quad 找出每个参数的作用}把偏置也看成一个权重，它所乘的输入永远为 1。令 $\tilde x=(x_1,x_2,1)\T$，$\theta=(w_1,w_2,b)\T$。参数改动 $\Delta\theta$ 后，带标签的得分增加了
+\begin{align}
+ \Delta m&=y(\theta+\Delta\theta)\T\tilde x-y\theta\T\tilde x\notag\\
+ &=y(x_1\Delta w_1+x_2\Delta w_2+\Delta b)
+   =(y\tilde x)\T\Delta\theta .
+\end{align}
+例如某个像素值为零，改它的权重对眼前这张图毫无影响。像素越亮，同样的权重改动对得分影响越大。这就是更新量里会出现输入 $x$ 的原因。
 \begin{plate}
-\begin{tikzpicture}[x=2.2cm,y=2.05cm]
-\foreach \o/\lab in {0/原始坐标,3.25/隐藏层坐标}{
-\begin{scope}[shift={(\o,0)}]
-\draw[->](-.18,0)--(1.62,0);\draw[->](0,-.18)--(0,1.37);
-\node at (.7,-.38){\lab};
-\end{scope}}
-\draw[dashed] (0,0)--(1,1) (0,1)--(1,0);
-\foreach \a/\b in {0/1,1/0,4.25/0}{\fill(\a,\b)circle[radius=2.5pt];}
-\foreach \a/\b in {0/0,1/1,3.25/0,4.25/1}{\draw[thick,fill=white](\a,\b)circle[radius=3pt];}
-\node[above right] at (0,1){$(0,1)$};\node[above right] at (1,0){$(1,0)$};
-\node[above right] at (1,1){$(1,1)$};\node[below left] at (0,0){$0$};
-\node[right] at (4.25,.15){两正例重合};
-\draw[thick](3.6,-.15)--(4.9,1.15);
-\draw[->] (1.85,.54)--(2.8,.54)node[midway,above]{$h$};
+\begin{tikzpicture}[x=.9cm,y=.9cm]
+\draw[->] (0,0)--(6.9,0)node[right]{$y\tilde x$ 的方向};
+\draw[->,thick] (0,0)--(3,2) node[above]{$\Delta\theta$};
+\draw[->,very thick](0,0)--(3.606,0)node[below,yshift=-2pt]{同样长度，投影最大};
+\draw[dashed](3,2)--(3,0);\draw[dotted] (3.606,0)arc[start angle=0,end angle=33.69,radius=3.606];
+\draw (1,0)arc[start angle=0,end angle=33.69,radius=1];\node at (1.35,.38){$\alpha$};
 \end{tikzpicture}
-\fig{实心点表示正例。左图两条虚线相交，右图实线可以分开两类。}
+\fig{在两个向量张成的平面内，斜箭头沿水平方向的投影比它自身短。}
 \end{plate}
-假设存在得分 $s=w_1x_1+w_2x_2+b$。两个正例要求 $w_1+b\ge0$ 且 $w_2+b\ge0$，相加得 $w_1+w_2+2b\ge0$。两个负例要求 $b<0$ 且 $w_1+w_2+b<0$，相加却得 $w_1+w_2+2b<0$。同一个数无法同时满足这两个条件。再训练多少次也无法改变这个矛盾。
-
-\subsection*{隐藏层如何构造新坐标}
-令 $t=x_1+x_2$，用两个阈值单元分别判断“至少一处亮”和“两处都亮”。
+\topic{第三步\quad 固定改动的长度再选方向}内积等于两个向量的长度相乘，再乘夹角的余弦。若改动长度相同，$\cos\alpha$ 在同向时最大。所以沿 $y\tilde x$ 走，取正的比例系数 $\eta$，拆回原来的记号便得到
 \begin{equation}
- h_1=\mathbf{1}[t\ge1],\quad h_2=\mathbf{1}[t\ge2],\quad
- \hat y=\mathbf{1}[h_1-h_2\ge\tfrac12].
+ \Delta\theta=\eta y\tilde x\quad\Longrightarrow\quad
+ w'=w+\eta yx,\qquad b'=b+\eta y .
 \end{equation}
-当 $t$ 依次取 0、1、2，新坐标依次是 $(0,0)$、$(1,0)$、$(1,1)$。图中两个正例都落在 $(1,0)$。我们先把观察框的读数变成更有用的特征，再在特征上画直线。
+这里 $\eta$ 称为学习率，步长是 $\eta\|\tilde x\|$。代回上式可得 $\Delta m=\eta\|\tilde x\|^2>0$。这一步保证当前错例的带标签得分提高，未必一次就能分对。
 
-实际训练常用 $\relu(u)=\max(0,u)$。设一层有 64 个隐藏单元，处理一张 MNIST 图时，
+经典感知机只在错判时更新。分对的样本先跳过，留到下一轮再检查。
+\nextpage
+
+\subsection*{学习率与决策边界的变化}\label{sec:update}
+回到那张被认成 1 的 8。它的标签是 $-1$，输入为 $(1,r)\T$。从原参数 $(1,0,-0.5)$ 出发，沿刚才找到的方向走一步，得到
 \begin{equation}
- h=\relu(W_1x+b_1),\quad z=W_2h+b_2,\quad
+ (w'_1,w'_2,b')=(1-\eta,-\eta r,-0.5-\eta).
+\end{equation}
+新规则给两侧的亮度分配了负权重。它还减小了中列权重，提高了通过门槛。后两个改动也会影响原来分对的 1。把两张图分别代回去，
+\begin{align}
+ s'(x_A)&=(1-\eta)\times1-\eta r\times0-0.5-\eta=0.5-2\eta,\notag\\
+ s'(x_B)&=(1-\eta)\times1-\eta r\times r-0.5-\eta=0.5-(2+r^2)\eta.
+\end{align}
+看两式相差的那一项 $-\eta r^2$。正因为 8 的两侧有笔画，它才比 1 多扣了一笔分。要保住 $A$ 并纠正 $B$，须同时满足 $s'(x_A)\ge0$ 和 $s'(x_B)<0$，即
+\begin{equation}
+ \frac{0.5}{2+r^2}<\eta\le\frac{0.5}{2},\qquad
+ \text{左端点约为 }0.1826 .
+\end{equation}
+\begin{plate}
+\begin{tikzpicture}[x=31cm,y=3cm]
+\fill[black!10](.182587,-.40) rectangle (.25,.52);
+\draw[->](0,-.40)--(0,.62)node[above]{得分};\draw[->](0,0)--(.342,0)node[right]{$\eta$};
+\draw[thick](0,.5)--(.32,-.14)node[right]{$A$};
+\draw[thick,dashed](0,.5)--(.32,-.3763)node[right]{$B$};
+\node[left] at (0,.5){$0.5$};\node[left] at (0,0){$0$};
+\draw[dotted](.182587,0)--(.182587,-.4)node[below]{$0.1826$};
+\draw[dotted](.25,0)--(.25,-.4)node[below]{$0.25$};
+\draw[dotted](.20,.1)--(.2,-.04768);
+\fill(.20,.10)circle[radius=1.7pt];\fill(.2,-.04768)circle[radius=1.7pt];
+\node at (.2163,.37){两图均对};
+\end{tikzpicture}
+\fig{虚线先穿过零。取 $\eta=0.2$ 时，两个黑点恰好分列零线上下。}
+\end{plate}
+此时 $A$ 得 $0.10$ 分，$B$ 约得 $-0.0477$ 分。对这两张图，问题解决了。再把同一个更新应用到第二页的全部 8351 张图上，情况就有些出人意料了。
+\begin{plate}
+\begin{tabular}{lrrr}\toprule
+规则&正确认出的 1&把其他数字误认成 1&漏掉的 1\\\midrule
+更新前&1080&1938&43\\
+仅用 $B$ 更新一次&699&45&424\\\bottomrule
+\end{tabular}
+\end{plate}
+误报少了，漏判却多了 381 张。刚才推导的方向只对当前错例最有利。这里用同一批图演示规则怎样变化，不能据此估计新样本上的成绩。实际学习要依次处理不同样本，并用另外的数据检验表现。
+\nextpage
+\section{非线性表示与激活函数}
+\subsection*{线性判别的能力边界}
+前面那两张图用一条直线就能分开。会不会有这种情形，输入已经把四个样本分得清清楚楚，可无论怎样调整权重，感知机总要分错一个？
+
+把左右两个观察框简化成两个开关。亮记 1，暗记 0。我们人为规定，恰好有一处亮才接受。这叫异或。两个正例是 $(1,0)$ 和 $(0,1)$，两个负例是 $(0,0)$ 和 $(1,1)$。
+\begin{plate}
+\begin{tikzpicture}[x=2.6cm,y=2.35cm]
+\draw[->](-.18,0)--(1.52,0)node[right]{$x_1$};\draw[->](0,-.18)--(0,1.35)node[above]{$x_2$};
+\draw[dashed](0,0)--(1,1) (0,1)--(1,0);
+\foreach \x/\y in {0/1,1/0}{\fill (\x,\y)circle[radius=2.4pt];}
+\foreach \x/\y in {0/0,1/1}{\draw[thick,fill=white](\x,\y)circle[radius=2.5pt];}
+\node[above right]at(0,1){$(0,1)$};\node[above right]at(1,0){$(1,0)$};
+\node[above right]at(1,1){$(1,1)$};\node[below left]at(0,0){$0$};
+\draw[->](1.92,.55)--(2.70,.55)node[midway,above]{$t=x_1+x_2$};
+\begin{scope}[shift={(3,0)}]
+\draw[->](-.1,0)--(2.35,0)node[right]{$t$};
+\draw[->](0,-.1)--(0,1.35)node[above]{目标值};
+\draw[dotted](1,0)node[below]{1}--(1,1)--(0,1)node[left]{1};
+\draw[fill=white](0,0)circle[radius=2.5pt]node[below]{0};\draw[fill=white](2,0)circle[radius=2.5pt]node[below]{2};
+\fill (1,1)circle[radius=2.5pt];\end{scope}
+\end{tikzpicture}
+\fig{实心点是正例。右图把两框的读数相加，要求得分先升高再降低。}
+\end{plate}
+先看左图。假设直线能够分开两类，得分为 $s=w_1x_1+w_2x_2+b$。两个正例的得分相加应该非负，两个负例的得分相加应该小于零。可把式子展开，
+\begin{align}
+ s(1,0)+s(0,1)&=(w_1+b)+(w_2+b)=w_1+w_2+2b,\notag\\
+ s(0,0)+s(1,1)&=b+(w_1+w_2+b)=w_1+w_2+2b .
+\end{align}
+两个和完全相等，要求却互相矛盾。再换学习率无济于事。图上两条虚线的中点重合，正是这个等式的几何含义。
+
+\subsection*{增加层数的限制}
+也许可以先把输入变成几十个数，再让第二层作判断。若每层仍然只做加权求和与加偏置，第二层看到的是 $h=W_1x+b_1$，代入便得
+\begin{equation}
+ z=W_2h+b_2=(W_2W_1)x+(W_2b_1+b_2).
+\end{equation}
+把括号里的两部分记成新权重和新偏置，刚才的矛盾原封不动地回来了。右图提示了缺少的能力。亮框数从 0 增到 1 时要加分，从 1 增到 2 时反而要扣分。我们需要让斜率在中途改变。把一个函数放在两层之间，让它决定上一层的哪些信号、以多大强度传下去，这个函数就叫激活函数。
+\nextpage
+
+\subsection*{从斜率变化构造整流线性单元}
+先画一条直线 $g(t)=t$。它经过 $(0,0)$ 和 $(1,1)$，前半段已经符合要求。麻烦出在后半段。再加一个亮框，得分本应从 1 降到 0，它却一路升到了 2。
+
+想保留前半段，就得让修正项在 $t\le1$ 时始终为零。越过 1 后，原来每走一步加一分，现在要每走一步扣一分，所以要从原来的斜率中减去 2。超过折点的那一段长度是 $\max(0,t-1)$。于是
+\begin{equation}
+ g(t)=t-2\max(0,t-1)=
+ \begin{cases}t,&0\le t\le1,\\2-t,&1<t\le2.\end{cases}
+\end{equation}
+\begin{plate}
+\begin{tikzpicture}[x=1.55cm,y=1.35cm]
+\foreach \o/\name in {0/原始得分,3.12/需要扣去的分数,6.24/修正后的得分}{
+\begin{scope}[shift={(\o,0)}]
+\draw[->](-.13,0)--(2.37,0)node[right]{$t$};
+\draw[->](0,-.1)--(0,2.35);
+\draw[dotted](1,0)--(1,2.05);
+\foreach \t in {1,2}{\node[below]at(\t,0){$\t$};\node[left]at(0,\t){$\t$};}
+\node[below left] at (0,0){0};
+\node at (1,-.73){\name};\end{scope}}
+\draw[very thick] (0,0)--(2,2);
+\draw[very thick] (3.12,0)--(4.12,0)--(5.12,2);
+\draw[very thick](6.24,0)--(7.24,1)--(8.24,0);
+\draw[dashed](6.24,.5)--(8.24,.5);
+\fill (7.24,1)circle[radius=2pt];
+\end{tikzpicture}
+\fig{左图减去中图得到右图。水平虚线是判别门槛 $1/2$，只有 $t=1$ 通过。}
+\end{plate}
+现在把反复用到的运算记成 $\relu(a)=\max(0,a)$，称为整流线性单元。因为 $t$ 非负，第一项 $t$ 也可以写成 $\relu(t)$。用两个隐藏单元就能实现上面的折线。
+\begin{equation}
+ h_1=\relu(x_1+x_2),\qquad h_2=\relu(x_1+x_2-1),\qquad
+ g=h_1-2h_2 .
+\end{equation}
+\begin{plate}
+\begin{tabular}{ccccc}\toprule
+输入 & $t$ & $h_1$ & $h_2$ & $g$\\\midrule
+$(0,0)$&0&0&0&0\\
+$(1,0)$ 或 $(0,1)$&1&1&0&1\\
+$(1,1)$&2&2&1&0\\\bottomrule
+\end{tabular}
+\end{plate}
+回头看公式里的两个常数。偏置 $-1$ 决定在哪里转弯，输出权重 $-2$ 决定斜率改变多少。训练多层感知机时，这两个位置上的参数都可以由样本来确定。这里手工搭出一组解，只为看清每个数的作用。
+
+\work{让 $t$ 也能取小数。若希望曲线在 $t=0.8$ 处开始下降，下降速度仍是每步一分，应该改哪个参数？}
+\nextpage
+
+\subsection*{阈值、平滑过渡与梯度传递}
+既然需要非线性，为什么不沿用感知机最后那道门槛？其实可以。异或也能写成“至少一处亮”减去“两处都亮”。难点出在用梯度训练隐藏层时。
+
+设单元收到的加权和是 $a$。若 $H(a)=\mathbf{1}[a\ge0]$，把 $a$ 从 $0.20$ 调到 $0.21$，输出还是 1。只要没有跨过零点，做任何足够小的调整，输出都不变。因此阶跃函数在零点以外的导数全是零，零点处又不可导。前面的感知机能学习，是因为我们直接调整了阈值判断之前的得分。
+
+\topic{一种选择是平滑过渡}假设希望用 $0<p<1$ 表示二选一时对正类的支持程度。正类与负类的概率之比为 $p/(1-p)$。假如增加一份证据会使这个比值翻倍，再增加同样一份就会翻到四倍。希望贡献能逐项相加，可以对比值取对数，因为 $\ln(uv)=\ln u+\ln v$。令分数等于这个对数。倒过来求 $p$，
+\begin{equation}
+ a=\ln\frac p{1-p}\quad\Longrightarrow\quad
+ e^a(1-p)=p\quad\Longrightarrow\quad p=\frac{1}{1+e^{-a}}=\sigma(a).
+\end{equation}
+这给出了 Sigmoid 函数。$a=0$ 时两类各占一半，$a=\ln3$ 时正负之比为 $3:1$，正类占 $3/4$。它也可以用作隐藏层的激活函数，此时输出通常只当作特征值。
+\begin{plate}
+\begin{tikzpicture}[x=.36cm,y=1.95cm]
+\foreach \o/\name in {0/阶跃函数,14/Sigmoid,28/ReLU}{
+\begin{scope}[shift={(\o,0)}]
+\draw[->](-5.2,0)--(5.35,0)node[right]{$a$};\draw[->](0,-.10)--(0,1.39);
+\node[below] at (-4,0){$-4$};\node[below]at(4,0){4};\node[below]at(0,0){0};
+\node at (0,-.48){\name};\end{scope}}
+\draw[very thick](-5,0)--(0,0);\draw[fill=white](0,0)circle[radius=2pt];
+\draw[very thick](0,1)--(5,1);\fill(0,1)circle[radius=2pt];\node[left]at(0,1){1};
+\draw[thick,domain=-5:5,samples=80,smooth]plot({14+\x},{1/(1+exp(-\x))});
+\draw[dotted](9,1)--(19,1);\node[left]at(14,1.1){1};
+\draw[very thick](23,0)--(28,0)--(33,1.25);
+\draw[dotted](28,1)node[left]{4}--(32,1)--(32,0);
+\end{tikzpicture}
+\fig{横轴均为加权和。前两图纵轴标到 1，右图标到 4。留意各段的斜率。}
+\end{plate}
+\topic{另一种选择是保留正半轴的斜率}对 Sigmoid 求导，得 $\sigma'(a)=e^{-a}/(1+e^{-a})^2=\sigma(a)[1-\sigma(a)]$。在 0 处斜率是 $0.25$，在 6 处只剩约 $0.00247$。输入很大时，曲线几乎水平，传回来的梯度也被大幅缩小。
+
+设 $h=f(a)$，用 $L$ 衡量预测误差。链式法则告诉我们，$\partial L/\partial a=(\partial L/\partial h)f'(a)$。若传到 $h$ 的梯度是 1，在 $a=6$ 处经过 Sigmoid 就只剩 $0.00247$。ReLU 在正半轴斜率为 1，梯度可原样通过。代价是在负半轴斜率为 0，沿这条路径传不回梯度。
+\nextpage
+
+\subsection*{多层感知机中的单元响应}
+现在把刚才的两个隐藏单元增加到 64 个，把两个观察框换成 784 个归一化像素。对一张 MNIST 图片，网络做以下计算。
+\begin{equation}
+ a=W_1x+b_1,\quad h=\relu(a),\quad z=W_2h+b_2,\qquad
  W_1\in\R^{64\times784},\quad W_2\in\R^{10\times64}.
 \end{equation}
-去掉激活函数，展开就只剩 $(W_2W_1)x+(W_2b_1+b_2)$。两次仿射变换又合成了一次。增加层数能带来什么，关键要看层与层之间做了哪些运算。
+这个模型是否真的用到了隐藏层？我们从本讲后面的对照实验里取一张真实图片。线性分类器把它认成了 2，多层感知机认出了 3。先把所有参数固定，看看在这一张图上，哪个隐藏单元最支持 3 而非 2。
+\begin{plate}
+\edition{\raisebox{-8mm}{\pic{24mm}{sample-12017}}\hspace{5mm}}{}%
+\begin{tikzpicture}[baseline=-2pt]
+\node[stage] (a) at (0,0) {$a_{52}=5.5485$};
+\node[stage] (h) at (4.3,0) {$h_{52}=5.5485$};
+\node[stage] (b) at (8.3,.83) {$z_3$};\node[stage] (c) at (8.3,-.83) {$z_2$};
+\draw[->](a)--(h)node[midway,above]{ReLU};
+\draw[->](h.east)--(b.west)node[midway,above]{$W_{2,3,52}$};
+\draw[->](h.east)--(c.west)node[midway,below]{$W_{2,2,52}$};
+\end{tikzpicture}
+\fig{训练集原索引 12017，真实标签为 3。图中仅画出编号 52 的单元通向两个类别的连接。}
+\end{plate}
+记 $W_{2,k,j}$ 为第二层权重矩阵中第 $k$ 行第 $j$ 列的数，编号从 0 开始。若只看 $z_3$，一个同时提高 3 和 2 得分的单元也会显得很重要。于是我们把两类得分相减，看它给 3 带来了多少相对优势。
+\begin{equation}
+ z_3-z_2=(b_{2,3}-b_{2,2})+
+ \sum_{j=0}^{63}\underbrace{(W_{2,3,j}-W_{2,2,j})h_j}_{\text{第 }j\text{ 个单元对分差的贡献}} .
+\end{equation}
+这张图上，64 个单元中有 52 个输出正值，12 个输出零。逐项计算后，贡献最大的单元编号恰好也是 52。它的两条连接权重相差约 $0.3297$，因此贡献约为 $0.3297\times5.5485=1.8293$。
+\begin{plate}
+\begin{tabular}{lrr}\toprule
+同一张图的两次前向计算&$z_3-z_2$&十类中得分最高者\\\midrule
+保留全部隐藏单元&$0.1343$&3\\
+只把 $h_{52}$ 置零&$-1.6950$&2\\\bottomrule
+\end{tabular}
+\end{plate}
+减法预言了分差会翻转。把修改后的向量重新送进输出层，十个分数里最高的一项也确实从 3 变成了 2。这个实验只说明该单元在这张图上的作用。换一张 3，最有影响的单元可能就变了。
 \nextpage
 
 \section{交叉熵损失与反向传播}
 \subsection*{分类错误的程度}
-一张图的正确标签是 3。两个模型都选了 8，一个给 3 留了 $0.49$ 的概率，另一个只给了 $0.01$。如果只记“错了一次”，两次错误就没有区别了。我们希望越是确信错误答案，训练时付出的代价越大。
+上一页用两个分数的差来解释判别。训练时还要解决一个问题，怎样用一个数衡量十个分数合起来有多不合理？一张图的正确标签是 3。两个模型都选了 8，一个给 3 留了 $0.49$ 的概率，另一个只给了 $0.01$。如果只记“错了一次”，两次错误就没有区别了。我们希望越是确信错误答案，训练时付出的代价越大。
 
-设模型输出 $K$ 个实数分数 $z_1,\ldots,z_K$。指数函数把分数变成正数，除以总和后得到和为 1 的概率。若正确类别为 $y$，单样本交叉熵为
+设模型输出 $K$ 个实数分数 $z_1,\ldots,z_K$。若只有两类，令 $a=z_1-z_2$，则 $\sigma(a)=e^{z_1}/(e^{z_1}+e^{z_2})$。推广到多类，让各类共享同一个分母，概率之和仍为 1。若正确类别为 $y$，单样本交叉熵为
 \begin{equation}
  p_k=\frac{e^{z_k}}{\sum_j e^{z_j}},\qquad
  L=-\ln p_y=-z_y+\ln\sum_j e^{z_j}.
@@ -187,7 +369,6 @@
 \end{equation}
 符号 $\odot$ 表示对应位置相乘。这里取 ReLU 在零点的导数为 0。反向传播负责算出梯度，优化器随后才改参数 \cite{bp}。
 
-\
 \nextpage
 \section{卷积运算与权重共享}
 \subsection*{笔画的位置与局部特征}
@@ -310,8 +491,6 @@
 \end{plate}
 第二个卷积层有 $16(8\times9+1)=1168$ 个参数。展平后每张图有 $16\times7\times7=784$ 个数，接到十个输出需要 $784\times10+10=7850$ 个参数。全网合计 $80+1168+7850=9098$。大部分参数留在了最后一层。\par\topic{检查尺寸}若把输入边长改成 32，两次池化后边长变成 8。展平得到 $16\times8\times8=1024$ 个数。此时只改输入图像而不改分类层，就会出现矩阵尺寸不匹配。
 
-
-
 \nextpage
 
 \section{手写数字识别的对照实验}
@@ -399,7 +578,7 @@ MNIST 给了我们切好、居中的单个数字。在彩色图像分类中，�
  \texttt{MyCatAndDogNet}:\quad
  \R^{B\times3\times96\times96}\longrightarrow \R^{B\times2}.
 \end{equation}
-只填写 \texttt{MyCatAndDogNet(nn.Module)} 的初始化和 \texttt{forward}。至少让输入经过卷积层、非线性激活和空间降采样，再汇总成两个分数。可以参考第九页的尺寸算法，先在纸上写下每层的输出形状，再运行一个批次。
+只填写 \texttt{MyCatAndDogNet(nn.Module)} 的初始化和 \texttt{forward}。至少让输入经过卷积层、非线性激活和空间降采样，再汇总成两个分数。可以参考卷积层的尺寸公式，先在纸上写下每层的输出形状，再运行一个批次。
 
 \subsection*{训练前的三项检查}
 \topic{类别编号}随机取几张训练图，把标签写在下面。若所有图片的类别恰好颠倒，应先检查编码映射，再查网络。划分时使用官方训练验证清单，在其中留出验证子集，最终测试清单保持独立。
@@ -409,7 +588,7 @@ MNIST 给了我们切好、居中的单个数字。在彩色图像分类中，�
 \topic{训练设置}练习建议先用 Adam，学习率 $10^{-3}$，每批 32 张。先试着让网络记住一个小批次，检查梯度与参数更新，再扩大到训练集。保留一张错图，设计一个对照实验解释错因。
 \nextpage
 \section*{本讲练习与复核}
-\topic{一\quad 感知机的更新幅度}第三页改取 $\eta=0.2$ 时，$w'=(0.4,-0.4)\T$，$b'=-1.7$。甲的分数从 1.5 降至 $-0.5$，丙降至 $-1.3$。调整幅度过大，原本正确的甲也被拒绝。试求一个学习率区间，使甲和丙都分对。
+\topic{一\quad 感知机的更新幅度}将第 \pageref{sec:update} 页的学习率改成 $0.3$，得分约为 $-0.10$ 和 $-0.32$。原本正确的 1 也被拒绝。若取 $\eta=0.25$，第一张图得零分。根据判别规则解释为什么右端点可以取到。
 
 \topic{二\quad 差分的符号}将 $G_x$ 全部反号，输出由 68 变为 $-68$。显示绝对值后，两幅图完全相同。想保留明暗变化的方向，可以让零值对应中灰，正值偏亮，负值偏暗。
 
