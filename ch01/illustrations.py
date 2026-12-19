@@ -43,7 +43,7 @@ def digit():
     keep = ~x[:, :, -4:].any(axis=(1, 2))
     right = np.zeros_like(x)
     right[:, :, 4:] = x[:, :, :-4]
-    fig = sheet("1.1   固定位置的加权求和", "人工规则  /  框内亮度达到满分的一半就通过。橙框固定，笔画向右移动。")
+    fig = sheet("1.1   固定位置的加权求和", "人工规则  /  框内亮度达到满分的一半就通过。观察框固定，笔画向右移动。")
     toy = np.tile([0, 0, 1, 0, 0], (3, 1))
     for i, (tiny, images) in enumerate([(toy, x), (np.roll(toy, 1, axis=1), right)]):
         ax = panel(fig, [.05 + i*.23, .47, .205, .31], tiny,
@@ -88,7 +88,7 @@ def photograph():
     toy = np.tile([0, 0, 1, 0, 0], (3, 1))
     print("toy", response(toy), response(np.roll(toy, 1, 1)))
     print("pixels", patch, "rows", rows, "sum", rows.sum())
-    fig = sheet("1.3   卷积运算与局部特征提取", "固定卷积核  /  每行用中间像素的两倍减去左右像素，再将三行的结果相加。")
+    fig = sheet("1.4   卷积运算与局部特征提取", "固定卷积核  /  每行用中间像素的两倍减去左右像素，再将三行的结果相加。")
     ax = panel(fig, [.04, .315, .185, .427], rgb, "原图与取样区域")
     radius = 100
     ax.add_patch(Rectangle((x-radius, y-radius), 201, 201, ec="#bbbbbb", lw=2, fill=False))
@@ -116,10 +116,10 @@ def preview():
     source = (DATA.parent / "README.md").read_text(encoding="utf-8")
     lesson = source[source.index("### 第 1 讲"):source.index("### 第 2 至")]
     lesson = lesson.replace("### 第 1 讲", "# 第 1 讲").replace("#### 1.", "## 1.")
-    lesson = lesson.replace("(ch01/illustrations.py)", "(../../ch01/illustrations.py)")
+    lesson = lesson.replace("](ch01/", "](../../ch01/").replace("](template/", "](../../template/")
     for where, name, caption in [
-        ("测试集里索引为 2", "01-position", "图 1　固定观察位置与手写数字平移"),
-        ("合起来是 118。", "02-convolution", "图 2　窗边猫照的局部卷积响应"),
+        ("#### 数学推导与实验复算", "01-position", "固定观察位置与手写数字平移"),
+        ("#### 数学推导与实验复算", "02-convolution", "窗边猫照的局部卷积响应"),
     ]:
         assert where in lesson
         lesson = lesson.replace(where, f"![{caption}]({name}.png)\n\n{where}", 1)
