@@ -37,9 +37,9 @@
 \contentsrow{sec:conv}{卷积运算与局部特征提取}
 \end{minipage}\hfill
 \begin{minipage}[t]{.455\linewidth}\smallword
-\contentsrow{sec:cnn}{卷积神经网络的结构}
+\contentsrow{sec:cnn}{卷积神经网络的结构与特征响应}
 \contentsrow{sec:training}{分类损失与网络训练}
-\contentsrow{sec:exp}{手写数字识别实验}
+\contentsrow{sec:exp}{图像分类的对照实验}
 \contentsrow{sec:pets}{猫狗图像分类实践}
 \end{minipage}
 \par\smallskip\noindent{\smallword\hyperref[app:A]{附录 A--G\quad 数学推导与实验复算\hfill\pageref*{app:A}}\par}
@@ -89,7 +89,7 @@ MNIST 把每个字存成 $28\times28$ 个小格，每格称为一个\term{像素
 
 \section{感知机与线性判别}\label{sec:perceptron}
 \subsection*{同一读数对应两个类别}
-图中 1 和 8 的中列八个像素恰好全是 255。无论门槛设在哪里，这两个字总是一起通过或一起落选。再看框的两侧，区别就出来了。
+两张图中列的八个像素全是 255。只看这一列，任何门槛都分不开它们。
 \begin{plate}
 \edition{\begin{minipage}[c]{.42\linewidth}\centering
 \begin{tikzpicture}
@@ -109,17 +109,12 @@ $B$（8）&2040&2040&1466\\\bottomrule
 \end{minipage}
 \fig{测试集索引 14 和 7862。三处测量分别取第 10、14、18 列的第 10 至 17 行。}
 \end{plate}
-中列灰度和除以 2040，记作 $x_1$。两侧的灰度和除以 4080，记作 $x_2$。这两个数都在 0 到 1 之间。样本 $A$ 的读数是 $(1,0)$，$B$ 约为 $(1,0.86)$。现在每个字都能在平面上标成一个点。
+中列、两侧灰度和分别除以 2040 和 4080，记作 $x_1,x_2$。于是 $A=(1,0)$，$B\approx(1,0.86)$。
 
 \subsection*{从打分规则到决策边界}
-希望中间越亮越加分，两侧越亮越扣分。若每一项对总分的影响都按固定比例计算，就得到一个线性判别规则
-\begin{equation}
- s(x)=w_1x_1+w_2x_2+b,\qquad
- \hat y=\begin{cases}+1\ \text{（数字 1）},&s(x)\ge0,\\-1\ \text{（其他数字）},&s(x)<0.\end{cases}
-\end{equation}
-$w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左边，得到\term{偏置} $b$。两类分界处的分数恰好为零。当权重不全为零时，这条直线叫\term{决策边界}。
+若每个读数按固定比例加减分，得分就是 $s=w_1x_1+w_2x_2+b$。比例 $w_1,w_2$ 称为\term{权重}，门槛移到左边得到\term{偏置} $b$。\term{感知机}按分数正负判别，$s\ge0$ 判为 1，否则判为其他数字。图中 $s=0$ 的直线就是\term{决策边界}。
 \begin{plate}
-\begin{tikzpicture}[x=3.45cm,y=2.15cm]
+\begin{tikzpicture}[x=3.45cm,y=1.68cm]
 \foreach \o/\name in {0/只看中列,1.95/用样本 B 更新一次}{
 \begin{scope}[shift={(\o,0)}]
 \draw[->](-.04,0)--(1.22,0)node[right]{$x_1$};\draw[->](0,-.05)--(0,1.08)node[above]{$x_2$};
@@ -132,16 +127,23 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 \end{tikzpicture}
 \fig{直线右侧判为 1。左图两点都在右侧，右图只有 $A$ 留在右侧。}
 \end{plate}
-\term{感知机}把线性得分按阈值分成两类。它每遇到一个错例，就朝有利于正确类别的方向调整权重和偏置 \cite{perceptron,cornell}。控制调整幅度的系数叫\term{学习率}。图中取 $0.2$，详细推导见附录 \hyperref[app:A]{A、B}。
+\subsection*{错判时应当怎样移动边界}
+真正的 1 记作 $y=+1$，其余记作 $y=-1$。漏判要提分，误报要降分，合起来就是让错例的 $ys$ 增大。
+
+改动权重和偏置，$ys$ 的变化量是 $yx_1\Delta w_1+yx_2\Delta w_2+y\Delta b$。这是向量 $(yx_1,yx_2,y)$ 与改动向量的内积。改动长度相同时，沿这个方向走，内积最大。用\term{学习率} $\eta>0$ 控制步子大小，便得到错判更新规则 \cite{perceptron,cornell}
+\begin{equation}
+ \Delta w_i=\eta yx_i,\qquad \Delta b=\eta y .
+\end{equation}
+代回得 $\Delta(ys)=\eta(x_1^2+x_2^2+1)>0$，这个错例的得分确实向正确一侧移动。取 $\eta=0.2$，用 $B$ 更新，$w_2$ 变负，两侧亮度开始扣分。见附录 \hyperref[app:A]{A、B}。
 \nextpage
 
 \section{多层感知机与非线性表示}\label{sec:mlp}
-上一页用一个错例改动了分界线。回到同一批图，误报从 1938 张降到 45 张，正确认出的 1 也从 1080 张降到 699 张。改对一个字可能牵连别的字。还有一个更根本的问题，是否总能找到一条把两类分开的直线？
+上例更新后，误报从 1938 张降到 45 张，认出的 1 也从 1080 张降到 699 张。改对一个字可能牵连别的字。有没有一条直线能把所有点分对？
 
 \subsection*{一条直线的局限}
 用两个小框分别检测左边和右边有没有笔画。为了单独研究判断规则，暂时规定恰好一处亮才接受。这叫\term{异或}。
 \begin{plate}
-\begin{tikzpicture}[x=2.6cm,y=2.35cm]
+\begin{tikzpicture}[x=2.6cm,y=2.00cm]
 \draw[->](-.18,0)--(1.52,0)node[right]{$x_1$};\draw[->](0,-.18)--(0,1.35)node[above]{$x_2$};
 \draw[dashed](0,0)--(1,1) (0,1)--(1,0);
 \foreach \x/\y in {0/1,1/0}{\fill (\x,\y)circle[radius=2.4pt];}
@@ -158,16 +160,18 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 \end{tikzpicture}
 \fig{实心点是正例。右图把两框的读数相加，要求得分先升高再降低。}
 \end{plate}
-看左图，两颗实心点的连线与两颗空心点的连线交在同一个中点。如果两个实心点都在分界线的正侧，中点也应在正侧。沿另一条线段想一遍，同一个中点又必须在负侧。一条直线做不到这件事。
+左图两条虚线的中点重合。如果一条直线把正负例分开，那么实心点的中点必须在正侧，空心点的中点却必须在负侧。这对同一个点提出了矛盾的要求。
 
 \subsection*{隐藏层与激活函数}
-看右图。令 $t$ 为亮框的个数，期望得分先从 0 升到 1，再从 1 降到 0。若只是反复做加权求和、加偏置，展开后仍是一条直线。要使斜率改变，第二个单元可以从 $t>1$ 才开始扣分。
+多算一层有用吗？若第一层输出 $h=W_1x+b_1$，第二层得分为 $W_2h+b_2$，代入后只剩 $(W_2W_1)x+(W_2b_1+b_2)$，仍是一次加权求和再加偏置。
+
+右图要求得分先升后降。令 $t$ 为亮框数。先画 $g=t$，它在 $t=1$ 前正合适。过了 1，斜率须从 $+1$ 变成 $-1$，所以每多走一步要扣两分。超出 1 的长度是 $\max(0,t-1)$。用两个单元就能画出这条折线。
 \begin{equation}
  h_1=\max(0,t),\qquad h_2=\max(0,t-1),\qquad g=h_1-2h_2.
 \end{equation}
-这两个中间读数构成一个\term{隐藏层}。其中 $\max(0,a)$ 把负值截成零，保留正值，称为整流线性单元（ReLU），是一种\term{激活函数}。超过折点后，每增加一单位，第一项加一分，第二项扣两分，合起来正好下降一分。附录 \hyperref[app:C]{C、D} 给出了图解。
+这两个单元构成\term{隐藏层}。让负值归零、正值通过的函数叫 ReLU。这样的\term{激活函数}让网络能改变斜率。代入 $t=0,1,2$，得分依次为 $0,1,0$。
 
-把像素送入隐藏层，再由输出层打分，就得到了\term{多层感知机}（MLP）。它能学会组合笔画。可一条竖线从左边移到右边，连到它的像素权重也换了。能否让同一套找竖线的办法在每个位置都用得上？
+把像素送进隐藏层，再由输出层打分，就得到\term{多层感知机}（MLP）。可笔画一移动，参与打分的像素就换了。怎样让各处共用同一套找笔画的办法？
 \nextpage
 
 \section{卷积运算与局部特征提取}\label{sec:conv}
@@ -176,7 +180,7 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 
 视觉研究中有一个相关的观察。Hubel 和 Wiesel 研究猫视觉皮层时发现，一些神经元对特定位置、特定方向的刺激格外敏感 \cite{hubel}。1980 年，福岛邦彦研究的 Neocognitron 把位置变化下的模式识别作为目标 \cite{fukushima}。
 \subsection*{从一个局部窗口到一张特征图}
-把窗口中的权重排成一个小方阵，叫作\term{卷积核}。这里取 $3\times3$ 的核 $K$，偏置为零。让中间列乘 2，两侧各乘 $-1$。对一块像素逐项乘起来再求和，笔画比两侧亮时，结果为正。为方便手算，三行都用相同的数。
+怎样区分亮线和一片白墙？取一行相邻的三个像素 $l,m,r$。若中间比两侧亮，$m-l$ 和 $m-r$ 都是正数。把两项相加得 $2m-l-r$，三格同亮时恰好抵消。竖线会连续穿过几行，因此把这组权重重复三行，得到\term{卷积核} $K$。
 \begin{equation}
  X=\begin{bmatrix}0&0&1&0&0\\0&0&1&0&0\\0&0&1&0&0\end{bmatrix},\qquad
  K=\begin{bmatrix}-1&2&-1\\-1&2&-1\\-1&2&-1\end{bmatrix}.
@@ -192,7 +196,7 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 \end{tikzpicture}
 \fig{每次向右移一格。粗框的大小、框内九个权重始终相同。}
 \end{plate}
-把各处得分按原位置排列，就得到一张\term{特征图}。这里是 $[-3,6,-3]$。笔画向右挪一格，响应变为 $[0,-3,6]$。峰值仍为 6，位置也跟着右移一格。
+窗口居中时，每行得 2 分，合计 6 分。三个输出排成\term{特征图} $[-3,6,-3]$。笔画右移一格，响应变为 $[0,-3,6]$。峰值没变，位置随笔画移动。
 
 用 $i,j$ 表示窗口左上角，$u,v$ 表示窗口内的位置。步幅为 1、不补边时，
 \begin{equation}
@@ -227,12 +231,12 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 把右边矩阵中的九项相加，卷积响应为 $118$。这类输出可以大于 255，也可以小于零，因为它表示加权差值，已经不受原始灰度范围的限制。
 
 \subsection*{改变整幅图的亮度}
-如果只是把一块区域整体调亮，卷积结果也跟着变亮吗？这里每行权重之和为零。只要没有像素被截断，九个数加上同一个常数，新增的部分就会彼此抵消。若把九个灰度值都改成 82，输出反而是零。这个核测到了邻近像素的亮度差。不同滤波器在同一位置的手算见附录 \hyperref[app:G]{G}。
+给窗口内每个数加同一个 $c$，只要没有像素被截断，新增响应就是 $c\sum_{u,v}K_{uv}=0$。这说明它测的是相对亮度。若把九个灰度值都换成 82，结果会怎样？
 \nextpage
 
 \subsection*{图像滤波与方向选择性}
 
-现在把中间一列的权重全改成零。只比较右边和左边，让中间一行的差值占两份，就得到水平方向的 Sobel 算子。把它转置，便沿竖直方向比较亮度。
+要检测一个从暗到亮的台阶，直接取右减左 $r-l$，中间那格的权重就成了零。把相邻三行的差值按 $1,2,1$ 加权，便得到 Sobel 算子 $G_x$。转置得到 $G_y$。
 \begin{equation}
  G_x=\begin{bmatrix}-1&0&1\\-2&0&2\\-1&0&1\end{bmatrix},
  \quad G_y=G_x\T,\quad
@@ -241,9 +245,10 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 在同一个取样点，$G_x$ 的响应是 68，$G_y$ 的响应是 0。从左到右穿过一条竖边时，亮度会突变。这就是为什么求水平方向的差分，反倒能把竖直边缘显出来。
 \edition{
 \begin{plate}
-\pic{32mm}{gray}\hspace{3mm}\pic{32mm}{gx}\hspace{3mm}\pic{32mm}{gy}\hspace{3mm}\pic{32mm}{lap}\\[2pt]
-\makebox[32mm]{原图}\hspace{3mm}\makebox[32mm]{$|G_x*X|$}\hspace{3mm}\makebox[32mm]{$|G_y*X|$}\hspace{3mm}\makebox[32mm]{$3|D*X|$}
-\fig{比较右侧窗框和下方窗台。最后一幅为便于观察放大三倍，亮度上限为 255。}
+\foreach \k in {gray,gx,gy,avg,lap}{\makebox[28mm]{\pic{26.5mm}{\k}}}\\[3pt]
+\foreach \k in {gray,gx,gy,avg,lap}{\makebox[28mm]{\pic{26.5mm}{\k-crop}}}\\[2pt]
+\makebox[28mm]{原图}\makebox[28mm]{$|G_x*X|$}\makebox[28mm]{$|G_y*X|$}\makebox[28mm]{均值滤波}\makebox[28mm]{$3|D*X|$}
+\fig{上排看窗框，下排看胡须（$201\times201$ 局部）。末列响应放大三倍，上限 255。}
 \end{plate}}{
 \begin{plate}
 \begin{tikzpicture}[scale=.54]
@@ -261,13 +266,17 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 \work{把 $G_x$ 的九个系数全部反号，重算取样点。如果显示时总是取绝对值，能否从图上分清从暗到亮和从亮到暗？}
 \nextpage
 
-\section{卷积神经网络的结构}\label{sec:cnn}
+\section{卷积神经网络的结构与特征响应}\label{sec:cnn}
 \subsection*{从一张特征图到多个通道}
 把卷积层、激活函数和分类层组合起来，就可以搭建一个\term{卷积神经网络}（CNN）。识别数字时，哪几种局部形状最有用？LeCun 等人在手写邮编识别中将网络结构与反向传播结合起来 \cite{zip,lenet}。先给核里的权重一组初值，再根据分类结果反复调整，权重便能从数据中学出来。
 
-同一张图经过不同的核，会产生不同的特征图。把这些图叠起来，每一张就是一个\term{通道}。第一层从一张灰度图得到八张特征图。第二层的一个核组会同时观察这八张图，把各通道的局部响应相加。这样就有机会把几段不同方向的短线组合成拐角。
+第一层在灰度图上用八个核寻找不同的局部形状，得到八张特征图，每张称为一个\term{通道}。第二层要组合不同方向的短线，必须同时查看这八张图。设 $X_c$ 是第 $c$ 张图，想输出第 $q$ 张图，就给每个输入通道配一片权重，分别计算再求和。
+\begin{equation}
+ Y_q=b_q+\sum_{c=1}^{C_{\rm in}} K_{q,c} * X_c .
+\end{equation}
+这里 $*$ 表示前面用过的滑窗运算。一组 $3\times3$ 核需要 $9C_{\rm in}$ 个权重和一个偏置。输出多少张图就用多少组，参数量与图像宽高无关。
 \subsection*{空间尺寸与最大池化}
-本讲的网络在图像四周补一圈零，让 $3\times3$ 窗口的中心也能落在边缘像素上。窗口每次移动的格数叫\term{步幅}。取步幅 1，卷积前后高度和宽度相同。
+窗口每次移动的格数叫\term{步幅}。高度为 $H$，上下各补 $p$ 格，高 $k$ 的窗口最多移动 $H+2p-k$ 格。按步幅 $s$ 数完整步数，再算上起点，输出高度为 $\lfloor(H+2p-k)/s\rfloor+1$。因此核高 3、补 1、步幅 1 时，高度不变。
 
 下一步在每个通道内划分互不重叠的 $2\times2$ 小块，各取最大值。这叫\term{最大池化}。它保留了每块中最强的响应，舍去了响应在块内的精确位置。两次池化以后，边长从 28 变到 14，再变到 7。
 \begin{plate}
@@ -281,40 +290,153 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 \end{plate}
 最后把 16 张特征图逐张排成一列，得到 784 个数。分类层用它们给 0 到 9 各打一个分。这里的 784 和原图的像素数恰巧相等，每个数的含义却已经改变了。各层的尺寸和参数量见附录 \hyperref[app:G]{G}。
 
-\topic{从结构到训练}刚才给猫照滤波时，核里的 2 和 $-1$ 都是我们填的。现在网络里有许多组核，训练图片只标了最终类别。要让第一层也学到东西，就得知道它的某个权重改动一点，会怎样影响最后的判断。
+接下来用同一个手写数字，把图中的每一步实际走一遍。
 
 \nextpage
 
 
-\section{分类损失与网络训练}\label{sec:training}
-\subsection*{从类别得分到损失函数}
-一张图的正确标签是 3。两个模型都猜成了 8，可其中一个给 3 的概率是 $0.49$，另一个只给了 $0.01$。记一次“错”会丢掉它们之间的差别。训练时需要一个能反映这种差别、又能对参数求导的量。
-
-把网络给各类的原始得分记为 $z_k$。\term{Softmax} 先取指数，再除以所有指数之和，得到总和为 1 的概率。用 $y$ 表示正确类别的编号，取该类概率的负对数，就得到单个样本的\term{交叉熵损失}。
+\subsection*{训练后的卷积核与实际响应}\pdfbookmark[2]{训练后的卷积核与实际响应}{features1}\label{digitwalk}
+这张 3 在 MNIST 官方训练集中的索引是 12012。我们把它留作验证，没有让它参与权重更新。下面固定这张图和第 0 号卷积核的位置，比较随机初始化和训练三轮后的结果。编号均从 0 开始。
+\edition{\begin{plate}
+\begin{tikzpicture}
+\foreach \xx/\file/\lab in {0/input/原始输入,3.7/init/初始化响应,7.4/trained/训练后响应,11.1/relu/ReLU 输出}{
+\node[inner sep=0] at (\xx,0){\pic{32mm}{cnn-\file}};
+\node at (\xx,-1.96){\lab};}
+\draw[white,line width=1.6pt](0,-.5714) rectangle ++(.3429,-.3429);
+\draw[black,line width=.45pt](0,-.5714) rectangle ++(.3429,-.3429);
+\draw[white,line width=1.3pt](7.5714,-.7429) circle(.15);
+\draw[black,line width=.45pt](7.5714,-.7429) circle(.15);
+\end{tikzpicture}
+\fig{第二、三幅共用 $[-1.1,1.1]$ 的灰度范围，中灰为零。第四幅中零为黑色。}
+\end{plate}}{}
+\topic{沿着下半段弧线读图}训练后，弧线左沿出现一条亮带，右沿却变暗。两边都属于同一笔，为什么结果会相反？取弧线上第 20 行、第 15 列为中心，读出九个像素。左边是归一化的输入，右边是训练后的核。为方便阅读，以下数值均已舍入。
 \begin{equation}
- p_k=\frac{\exp(z_k)}{\sum_j\exp(z_j)},\qquad L=-\ln p_y .
+ P=\begin{bmatrix}0&.220&.996\\0&.220&.996\\0&.502&.980\end{bmatrix},\quad
+ K_0=\begin{bmatrix}-.236&.122&.446\\-.373&-.088&.296\\-.077&.219&.206\end{bmatrix}.
 \end{equation}
-概率越接近 1，损失越接近零。把很小的概率分给正确类别，代价就很大。上例两次损失约为 $0.71$ 和 $4.61$。在 PyTorch 中，\texttt{CrossEntropyLoss} 直接接收原始得分和标签，内部已处理归一化。
+左列权重全负，右列全正。刚好这个窗口左暗右亮，右列三个乘积给了较大的正贡献。九项相加，再加偏置 $-0.0542$，完整精度下得到 $1.0037$。沿同一行继续往右移，亮笔画逐渐进入负权重所在的左列，响应便会下降。
 
-\subsection*{反向传播与参数更新}
-设想第一层的一个权重发生微小变化。它先改变特征图，再影响类别得分，最后才影响损失。要衡量这种影响，可以沿途把每一步的局部变化率相乘。若影响沿多条路径传到输出，还要把各条路径的贡献加起来。
+\subsection*{从响应到池化}
+ReLU 保留正值，把负值变为零。取激活图的第 20、21 行和第 14、15 列，得到下列四个数。池化层把其中最大的数放在第 10 行、第 7 列。
 \begin{plate}
 \begin{tikzpicture}
-\foreach \x/\txt in {0/输入图像,3.5/卷积与激活,7/类别得分,10.5/分类损失}{
-\node[stage,minimum width=24mm] at (\x,0){\txt};}
-\foreach \x in {0,3.5,7}{\draw[->](\x+1.2,0)--(\x+2.3,0);}
-\draw[->](10.5,-.55)--(10.5,-1.13)--(3.5,-1.13)--(3.5,-.55);
-\node[fill=white]at(7,-1.13){逐层计算梯度};
+\node at (0,0){$\begin{bmatrix}0.2123&1.0037\\0.3818&0.9884\end{bmatrix}$};
+\draw[->](1.85,0)--(4.05,0)node[midway,above]{取最大值};
+\node[draw] at (5.1,0){$1.0037$};
+\edition{\draw[->](6.1,0)--(7.2,0);
+\node[inner sep=0] at (9,0){\pic{27mm}{cnn-pool}};
+\draw[white,thick](9,-.579)rectangle ++(.193,-.193);
+\draw[black,thin](9,-.579)rectangle ++(.193,-.193);}{}
 \end{tikzpicture}
-\fig{正向计算产生损失。反向计算沿用正向保存的中间值。}
+\fig{输出图边长减半。这个窗口里最强的响应仍在，精确位置已被舍去。}
 \end{plate}
-各参数的偏导数合在一起就是\term{梯度}。沿计算图从损失向前面的层应用链式法则、高效求出这些梯度的算法叫\term{反向传播} \cite{bp,mlpbook}。随后\term{优化器}才依据梯度和学习率改变参数。附录 \hyperref[app:F]{F} 将运算逐项对应到代码。
-
-\topic{与感知机更新的区别}第 \ref{sec:perceptron} 节直接用错例的标签和输入修正判别参数，无需求硬阈值的导数。这里先对连续的损失求导，即便已经猜对，损失对得分的梯度仍可能非零。
 \nextpage
 
-\section{手写数字识别实验}\label{sec:exp}
-\subsection*{实验设计}
+\subsection*{特征通道对分类得分的贡献}\pdfbookmark[2]{特征通道对分类得分的贡献}{channels1}
+同一张 3，换一个核，弧线的位置没变，响应却会变。\edition{先看第一层的第 0 和第 2 号通道，再找一找哪些通道几乎全黑。}{先看第 0 和第 2 号通道的最大响应，再找出哪些通道完全没有响应。}
+\edition{
+\begin{plate}
+\foreach \j in {0,...,7}{\makebox[17mm]{\pic{15.8mm}{cnn-first-\j}}}\\[-1pt]
+\foreach \j in {0,...,7}{\makebox[17mm]{\j}}
+\fig{第一层激活后的全部八个通道。共用 $0$ 至 $1.5$ 的亮度标尺。}
+\end{plate}
+\begin{plate}
+\foreach \j in {0,...,7}{\makebox[17mm]{\pic{15.8mm}{cnn-second-\j}}}\\[2pt]
+\foreach \j in {8,...,15}{\makebox[17mm]{\pic{15.8mm}{cnn-second-\j}}}
+\fig{第二次池化后的十六个通道。上排为 0 至 7，下排为 8 至 15，标尺为 $0$ 至 $3.5$。}
+\end{plate}}{
+\begin{plate}
+\tabcaption{该样本上各通道的最大响应，保留两位小数}
+\begin{tabular}{lrrrrrrrr}\toprule
+通道编号&0&1&2&3&4&5&6&7\\\midrule
+第一层激活&1.00&0&1.06&1.40&1.03&1.46&1.22&0\\
+第二次池化&0&2.54&3.43&2.38&2.37&2.62&1.77&1.21\\\bottomrule
+\end{tabular}
+\end{plate}}
+第一层的 1 和 7 号通道在这张图上全部为零。第二层的编号重新开始，第 1 号通道现在很活跃。仅凭亮度，还不能说它支持哪个数字。要看分类层怎样给这些位置分配权重。
+
+\topic{把 3 和 5 的分数相减}记 $H_{cij}$ 为第二次池化后通道 $c$ 在位置 $(i,j)$ 的值。全连接层给每个位置分配一个系数。把两个类别的加权和相减，再把同一通道的项收在一起，得到
+\begin{equation}
+ z_3-z_5=b_3-b_5+\sum_c
+ \underbrace{\sum_{i,j}(W_{3,cij}-W_{5,cij})H_{cij}}_{\text{通道 }c\text{ 对分差的贡献}}.
+\end{equation}
+逐通道计算，第 1 号通道给 3 的相对优势最大，约为 $0.6164$。原来的领先幅度却只有 $0.0160$。若只把这一张特征图清零，就能提前算出分差会变为约 $-0.6004$。
+\begin{plate}
+\begin{tabular}{lrrr}\toprule
+输入同一张图&3 的得分&5 的得分&十类中最高者\\\midrule
+保留全部通道&1.0130&0.9969&3\\
+仅将第 1 号通道置零&0.7997&1.4001&5\\\bottomrule
+\end{tabular}
+\end{plate}
+重新运行分类层，预测确实翻转了。分差用舍入前的数计算。换一张 3，起决定作用的通道可能完全不同。
+\nextpage
+\section{分类损失与网络训练}\label{sec:training}
+\subsection*{从类别得分到交叉熵}
+上一页的网络虽然选对了 3，领先 5 的分数却只有 $0.0160$。下次再遇到近似的笔画，判断很容易改变。训练时若只在分错的时候记一笔，就无法区分险胜与明显领先。怎样让分数差也参与学习？
+
+先只比较两个类别。希望两者同分时机会各半，第一类的分数增加时，其相对优势随之增加。一种选择是让分差等于两类概率比的对数。若把所有得分同时加上一个常数，分差不变，两类的概率也就不会变。
+\begin{equation}
+ \ln\frac{p_1}{p_2}=z_1-z_2
+ \quad\Longrightarrow\quad
+ p_1:p_2=e^{z_1}:e^{z_2}.
+\end{equation}
+两类概率之和为 1，因此 $p_1=e^{z_1}/(e^{z_1}+e^{z_2})$，正是附录 D 的 Sigmoid 作用在分差上。推广到十个类别，各项除以共同的总和，得到\term{Softmax}。若标签为 $y$，还需要一个由概率衡量的损失。
+\begin{equation}
+ p_k=\frac{e^{z_k}}{\sum_j e^{z_j}},\qquad L=-\ln p_y .
+\end{equation}
+为什么要取负对数？按独立样本建模时，整批正确标签的联合概率是各自概率的乘积。取对数把乘积变为和，加负号把最大化概率改成最小化损失。对于每张图只有一个正确类别的任务，这就是\term{交叉熵损失}。
+\begin{plate}
+\begin{tikzpicture}[x=8.4cm,y=.64cm]
+\draw[->](0,0)--(1.11,0)node[right]{$p_y$};
+\draw[->](0,0)--(0,5.45)node[above]{$L$};
+\draw[thick,domain=.006:1,samples=130]plot(\x,{-ln(\x)});
+\foreach \x/\y/\lab in {.01/4.605/{(0.01,\ 4.61)},.49/.713/{(0.49,\ 0.71)}}{
+\draw[dotted](\x,0)--(\x,\y);
+\fill(\x,\y)circle[radius=1.9pt]node[above right]{$\lab$};}
+\node[below] at(1,0){1};\node[below] at(0,0){0};
+\end{tikzpicture}
+\fig{横轴是正确类别的概率。它越接近零，分错一次的代价越大。}
+\end{plate}
+展开 $L=-z_y+\ln\sum_j e^{z_j}$。第一项只对正确类的得分贡献 $-1$，后一项求导得到 $p_k$，于是 $\partial L/\partial z_k=p_k-\mathbf{1}[k=y]$。方括号内条件成立取 1，否则取 0。正确类的导数是 $p_y-1$，其余类是 $p_k$。沿负梯度调整分数，便会提高正确类得分、降低其余类得分。代码中把原始分数交给 \texttt{CrossEntropyLoss} 即可。
+\nextpage
+
+\subsection*{共享卷积核的反向传播}\pdfbookmark[2]{共享卷积核的反向传播}{sharedgrad}
+标签只告诉我们图中写的是 3。第一层的权重该怎么调？先看它变动一点，损失会怎样变。
+
+\topic{先沿一条路径看}若某个权重 $w$ 通过响应 $a$ 影响损失，小改动 $\Delta w$ 会先造成 $\Delta a\approx(\partial a/\partial w)\Delta w$，继而造成 $\Delta L\approx(\partial L/\partial a)\Delta a$。把两步接起来，就得到链式法则中的乘积。
+\begin{plate}
+\begin{tikzpicture}[x=1cm,y=.89cm]
+\node[stage](w)at(0,0){共享权重 $w$};
+\node[stage](a)at(4,1){$a_1=wx_1+b$};
+\node[stage](b)at(4,-1){$a_2=wx_2+b$};
+\node[stage](r)at(8.1,0){后续各层};
+\node[stage](l)at(11,0){损失 $L$};
+\draw[->](w.east)--(a.west);\draw[->](w.east)--(b.west);
+\draw[->](a.east)--(r.west);\draw[->](b.east)--(r.west);\draw[->](r)--(l);
+\draw[->,dashed](l.south)--++(0,-1.52)-|(w.south);
+\node[fill=white] at(5.4,-2.02){反向计算时，汇总两处贡献};
+\end{tikzpicture}
+\fig{简化成一个权重、一行两个位置。两个位置的响应共同依赖同一个参数。}
+\end{plate}
+\topic{再看同一个权重用了两次}设 $\delta_i=\partial L/\partial a_i$，它表示损失对位置 $i$ 的敏感程度。两个位置对同一个 $w$ 的变化率分别为 $x_1,x_2$。因为两处都会受影响，贡献必须相加，
+\begin{equation}
+ \frac{\partial L}{\partial w}=\delta_1 x_1+\delta_2 x_2
+ \quad\Longrightarrow\quad
+ \frac{\partial L}{\partial K_{uv}}=\sum_{i,j}\delta_{ij}X_{i+u,j+v}.
+\end{equation}
+右式对应第 \ref{sec:conv} 节的单通道、单位步幅、无补边卷积。实际网络补一圈零，核的中心正对原图像素。对那张 3，取第一层第 0 号核的中心权重，逐点相乘再相加。
+\edition{\begin{plate}
+\pic{21mm}{cnn-input}\quad\raisebox{9.5mm}{$\times$}\quad\pic{21mm}{cnn-gradient}\quad\raisebox{9.5mm}{$=$}\quad\pic{21mm}{cnn-terms}
+\fig{输入、响应的梯度、各位置的贡献。后两图各自以中灰表示零，亮为正，暗为负。}
+\end{plate}}{}
+空白处的输入为零，传回的信号再强也没有贡献。正项共 $0.10548$，负项共 $-0.28986$，相加得 $-0.18438$，与自动求导一致。
+
+\topic{反向传播与参数更新}从损失出发，沿计算图反向应用链式法则、复用中间结果来求各参数的\term{梯度}，称为\term{反向传播} \cite{bp,mlpbook}。执行 \texttt{backward()} 后，梯度已经算出，权重还没变。执行\term{优化器}的 \texttt{step()} 才会改变参数。
+
+感知机直接用错例和标签修正判别参数。这里对连续损失求导，猜对也可能有梯度。若用普通梯度下降，更新为 $w'=w-\eta\,\partial L/\partial w$。上例只增大该权重约 $0.000184$，损失由 $0.903467$ 降到 $0.903433$。正式训练用 Adam，还利用历史梯度。见附录 \hyperref[app:F]{F}。
+\nextpage
+\section{图像分类的对照实验}\label{sec:exp}
+\subsection*{手写数字识别实验}
 从 MNIST 官方训练集按原顺序取前 12\,000 张训练，接着取 2\,000 张验证。像素除以 255。这里的线性分类器给十类打分，和另两个模型一样用交叉熵训练。第 \ref{sec:perceptron} 节的二分类感知机只用于讲解错判更新。三个模型使用相同的样本顺序，固定随机种子 17，批量大小 64，用 Adam 优化器 \cite{adam} 训练 3 轮，学习率 $0.001$。下表是本次在 CPU 上实际运行的验证结果。
 
 \begin{plate}
@@ -343,7 +465,7 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 附录 \hyperref[app:E]{E} 单独追踪了索引 12017 的隐藏层响应。运行 \texttt{python ch01/experiment.py} 可复算表中结果。
 \nextpage
 
-\subsection*{平移实验与模型的适用范围}
+\subsection*{平移实验与模型的适用范围}\pdfbookmark[2]{平移实验与模型的适用范围}{shiftexp}
 卷积核会在不同位置找同一条笔画。由此能否断定，图像里的字移到右边，输出类别就一定不变？先看卷积层本身，再看后面发生了什么。
 
 
@@ -378,8 +500,69 @@ $w_1,w_2$ 是\term{权重}，决定各加减多少。把原来的门槛移到左
 回到图 \ref{fig:shift}。最初的规则只看中间一列，平移后一个真正的 1 都没找到。卷积让我们可以在别处找到同一笔画，分类层仍可能依赖它的位置。两个实验的样本和类别设置不同，不能把正确张数直接相减来衡量改进。
 \nextpage
 
+\subsection*{彩色照片中的分层特征}\pdfbookmark[2]{彩色照片中的分层特征}{rgbexp}\label{sec:rgb}
+灰度图的每个位置只有一个数，彩照却有红、绿、蓝三个读数。沿用第 \ref{sec:cnn} 节的通道求和公式，一个输出通道要用三片权重，分别作用在三个颜色通道上。
+\begin{equation}
+ Y=b+K_R*X_R+K_G*X_G+K_B*X_B .
+\end{equation}
+例如，某处三个权重取 $(1,-1,0)$，这一项就量出了红绿之差。若取 $(1,1,1)$，两种颜色互换也不影响总和。不同的核在同一位置能提取不同的信息。
+
+\topic{同一个网络看三张照片}为了观察已经学好的彩色卷积核，另取在 ImageNet 上预训练的 ResNet-18，切换到评估模式，保持参数固定 \cite{resnet,vision18}。输入使用随权重提供的缩放、中央裁剪和标准化。每张图都取 $224\times224$，首层使用 64 组 $7\times7$ 权重。
+\edition{\begin{plate}
+\begin{tabular}{@{}cccc@{}}
+网络输入&首层激活&中间阶段&最后阶段\\
+\pic{30mm}{rgb-0}&\pic{30mm}{rgb-0-layer0}&\pic{30mm}{rgb-0-layer2}&\pic{30mm}{rgb-0-layer4}\\
+\pic{30mm}{rgb-1}&\pic{30mm}{rgb-1-layer0}&\pic{30mm}{rgb-1-layer2}&\pic{30mm}{rgb-1-layer4}\\
+\pic{30mm}{rgb-2}&\pic{30mm}{rgb-2-layer0}&\pic{30mm}{rgb-2-layer2}&\pic{30mm}{rgb-2-layer4}\\
+$224\times224$&$112\times112$&$28\times28$&$7\times7$
+\end{tabular}
+\fig{每幅响应图按自身最大值显示。可比较位置，不能比较绝对强弱。}
+\end{plate}}{
+\begin{plate}
+\tabcaption{三个观察位置对应的通道数与空间采样数}
+\begin{tabular}{lrrr}\toprule
+观察位置&通道数&空间尺寸&每张图的位置数\\\midrule
+首层激活&64&$112\times112$&12544\\
+第二阶段&128&$28\times28$&784\\
+第四阶段&512&$7\times7$&49\\\bottomrule
+\end{tabular}
+\end{plate}
+用学生包里的三张图运行 \texttt{ch01/rgb\_demo.py} 可查看结果。}
+同一位置有 $C$ 个数。为了让响应较强的通道更突出，取\term{均方根} $\sqrt{\sum_c H_{cij}^2/C}$，就能用一个亮度值概括这里的响应强度。
+首层图里还能辨认出猫耳和窗框。末层只剩 49 个位置，每个位置却有 512 个数。亮处支持哪一类，还要看分类层怎样组合这 512 个数。
+\nextpage
+
+\subsection*{类别得分的空间分解与遮挡实验}\pdfbookmark[2]{类别得分的空间分解与遮挡实验}{maskexp}
+窗边那张照片，得分最高的类别竟是“窗纱”。这个网络从 1000 个类别中选一个，并没有接到猫狗二选一的任务。我们选取窗纱与虎斑猫两个类别，检查它们分别从哪些位置获得了支持。
+
+\topic{从平均值还原位置}ResNet-18 对末层每个通道的 49 个数取平均，再做线性分类。把权重移进平均号，交换两次求和的顺序，就得到\term{类别激活图} $M_k$ \cite{cam}。
+\begin{equation}
+ z_k=b_k+\sum_c w_{kc}\frac{1}{49}\sum_{i,j}H_{cij}
+     =b_k+\frac{1}{49}\sum_{i,j}\underbrace{\sum_c w_{kc}H_{cij}}_{M_k(i,j)} .
+\end{equation}
+\edition{\begin{plate}
+\pic{31mm}{rgb-0}\hspace{5mm}\pic{31mm}{compare-904}\hspace{5mm}\pic{31mm}{compare-281}\\
+\makebox[31mm]{网络输入}\hspace{5mm}\makebox[31mm]{窗纱}\hspace{5mm}\makebox[31mm]{虎斑猫}
+\fig{两图均以 0 到 34 显示正贡献，负值显示为黑色。计算分数时保留了负值。}
+\end{plate}}{}
+虎斑猫的峰值为 33.48，高于窗纱的 23.22。可分类层取平均，虎斑猫为 9.704，窗纱为 10.144。加上各自的偏置，仍是窗纱得分更高。
+
+\topic{只改变输入的一块区域}在标准化后的图上，将同样大小的 $64\times64$ 方块置零。每次都从原图重新开始。表中为原始得分，最后一行在全部类别中选取。
+\begin{plate}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+&原图&遮猫脸&遮右侧窗边&遮左下角\\
+\edition{输入&\pic{20mm}{rgb-0}&\pic{20mm}{mask-1}&\pic{20mm}{mask-2}&\pic{20mm}{mask-3}\\}{}
+\midrule
+窗纱&10.14&4.82&8.86&9.44\\
+虎斑猫&9.75&4.53&8.77&9.61\\
+最高分对应类别&窗纱&暹罗猫&洗衣机&电脑键盘\\\bottomrule
+\end{tabular}
+\end{plate}
+遮住猫脸，窗纱的分数也大幅下降。只遮窗边，最高类别却变成洗衣机。末层每个位置已经汇集了较大范围的信息，遮挡还会引入新的边缘。这组结果说明预测对遮挡很敏感，不能据此认定模型只看窗框。
+\nextpage
 \section{猫狗图像分类实践}\label{sec:pets}
-MNIST 给了我们切好、居中的单个数字。在彩色图像分类中，卷积网络也有广泛应用 \cite{alex}。照片里，，一只猫可能只占画面的一角，也可能把脸凑到镜头前。Oxford-IIIT Pet 包含多个猫狗品种 \cite{pets}。本次实验把问题简化为判断物种。
+上一页的网络要区分上千个类别 \cite{alex,resnet}。本次换一个任务。照片里，，一只猫可能只占画面的一角，也可能把脸凑到镜头前。Oxford-IIIT Pet 包含多个猫狗品种 \cite{pets}。本次只判断猫或狗。
 
 \edition{\begin{plate}
 \begin{tabular}{cc}
@@ -667,6 +850,9 @@ $G_y$ & $(51+164+72)-(57+162+68)$ & $0$\\
 \bibitem{cornell}\href{https://www.cs.cornell.edu/courses/cs4780/2018fa/lectures/lecturenote03.html}{Cornell University. CS 4780, Lecture 3: The Perceptron. 2018.}
 \bibitem{mlpbook}\href{https://www.deeplearningbook.org/contents/mlp.html}{Goodfellow I, Bengio Y, Courville A. Deep Learning. Chapter 6, Deep Feedforward Networks. MIT Press, 2016.}
 \bibitem{torchtrain}\href{https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html}{PyTorch Tutorials. Optimizing Model Parameters.}
+\bibitem{resnet}\href{https://arxiv.org/abs/1512.03385}{He K, Zhang X, Ren S, Sun J. Deep Residual Learning for Image Recognition. CVPR, 2016.}
+\bibitem{vision18}\href{https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html}{TorchVision. ResNet-18, ImageNet-1K V1 weights and inference transforms.}
+\bibitem{cam}\href{https://arxiv.org/abs/1512.04150}{Zhou B, et al. Learning Deep Features for Discriminative Localization. CVPR, 2016.}
 \end{thebibliography}\medskip\hrule\smallskip
 \noindent 版式据 Adriano Barbosa 的 \href{https://cn.overleaf.com/latex/templates/modelo-artigo-i-workshop-de-matematica-pura-e-aplicada-de-ms/fnykvbyfqsrh}{I Workshop de Matemática Pura e Aplicada de MS} 模板改编（\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}）。中文字体、页眉、图标与图表样式由本课程重新设计。\edition{窗边猫照由教师提供。宠物样图见文献 [9]，\href{https://creativecommons.org/licenses/by-sa/4.0/}{CC BY-SA 4.0}。}{}
 \par\endgroup

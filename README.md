@@ -14,14 +14,14 @@
 
 ### 第 1 讲　图像分类基础与神经网络模型
 
-[第一讲讲义（公开版 PDF）](ch01/handout.pdf) · [讲义源码](ch01/lecture.tex) · [课程排版模板](template/silicon.tex) · [实验脚本](ch01/experiment.py)
+[第一讲讲义（公开版 PDF）](ch01/handout.pdf) · [讲义源码](ch01/lecture.tex) · [课程排版模板](template/silicon.tex) · [手写数字实验](ch01/experiment.py) · [彩照与遮挡实验](ch01/rgb_demo.py)
 
 公开版保留示意图、数学推导与实验统计。学生包另含原始图片和预测样例。模板根据 Adriano Barbosa 的 [WMPAMS](https://cn.overleaf.com/latex/templates/modelo-artigo-i-workshop-de-matematica-pura-e-aplicada-de-ms/fnykvbyfqsrh)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）改编，重新设计了中文字体、标题区、徽标和页眉页脚。
 
 <details>
 <summary>讲义编译与配图复算</summary>
 
-在 ch01 目录中使用 XeLaTeX 连续编译两次 handout.tex，生成公开版。中文优先使用仿宋和黑体，缺少系统字体时回退到 Fandol 仿宋和黑体。要复算学生包的图片，请准备 PyTorch、NumPy、Pillow 和 Matplotlib，保留 data 下的 MNIST、examples 和 oxford-pets。先运行 python perceptron.py、python illustrations.py、python plates.py 和 python experiment.py，再在 ch01 下连续两次执行 xelatex -output-directory=../data/review lecture.tex。样本图和含样本的讲义均保存在本地 data/review 中。
+在 ch01 目录中使用 XeLaTeX 连续编译两次 handout.tex，生成公开版。中文优先使用仿宋和黑体，缺少系统字体时回退到 Fandol 仿宋和黑体。要复算学生包的图片，请准备 PyTorch、torchvision、NumPy、Pillow 和 Matplotlib，保留 data 下的 MNIST、examples 和 oxford-pets。彩照实验使用 [ResNet-18 的 IMAGENET1K_V1 权重](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html)，从 `data/weights/resnet18-f37072fd.pth` 或本机 PyTorch 缓存读取。依次运行 `python perceptron.py`、`python illustrations.py`、`python plates.py`、`python experiment.py` 和 `python rgb_demo.py`，再在 ch01 下连续两次执行 `xelatex -output-directory=../data/review lecture.tex`。样本图和含样本的讲义均保存在本地 data/review 中。
 
 </details>
 
@@ -35,9 +35,9 @@
 | 1.2 | 感知机与线性判别 | 用中列读数相同的 1 和 8 引出第二个特征。先画决策边界，再观察一次错判更新怎样移动它。 |
 | 1.3 | 多层感知机与非线性表示 | 用异或说明单条直线的局限，构造两个 ReLU 单元改变得分曲线的斜率。 |
 | 1.4 | 卷积运算与局部特征提取 | 让观察框跟着笔画移动。在猫照上比较卷积核对胡须、窗框和均匀区域的响应。 |
-| 1.5 | 卷积神经网络的结构 | 跟踪通道、池化和展平，解释局部响应如何变成十个类别分数。 |
-| 1.6 | 分类损失与网络训练 | 正向计算得分和交叉熵，反向传播求梯度，优化器更新参数。区别于错判触发的感知机规则。 |
-| 1.7 | 手写数字识别实验 | 同一数据划分下比较三种模型，逐张检查错例，再检验平移对分类结果的影响。 |
+| 1.5 | 卷积神经网络的结构与特征响应 | 沿同一张手写数字 3 观察训练前后、激活与池化的变化，检验关闭一个通道会怎样改变分类。 |
+| 1.6 | 分类损失与网络训练 | 从类别分数引出交叉熵。沿两条路径推导共享权重的梯度，用自动求导和单个权重的小幅改动检验结论。 |
+| 1.7 | 图像分类的对照实验 | 在 MNIST 上比较三种模型与平移错例。在三张彩照上观察预训练网络的分层响应，比较遮挡猫脸、窗边和左下角的结果。 |
 | 1.8 | 猫狗图像分类实践 | 在 Oxford-IIIT Pet 上实现 `MyCatAndDogNet`，核对输入、输出与训练设置。 |
 
 #### 数学推导与实验复算

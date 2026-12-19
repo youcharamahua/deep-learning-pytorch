@@ -34,6 +34,8 @@ for key in ("linear", "mlp", "cnn"):
         net = nn.Sequential(nn.Conv2d(1,8,3,padding=1), nn.ReLU(), nn.MaxPool2d(2),
                             nn.Conv2d(8,16,3,padding=1), nn.ReLU(), nn.MaxPool2d(2),
                             nn.Flatten(), nn.Linear(784,10))
+    if key == "cnn":
+        initial = net[0](ds[12:13]).detach()
     opt = torch.optim.Adam(net.parameters(), lr=.001)
     rng = torch.Generator().manual_seed(17)
     loss = nn.CrossEntropyLoss()
@@ -47,6 +49,62 @@ for key in ("linear", "mlp", "cnn"):
         original, moved = (torch.cat([net(batch) for batch in a.split(64)]).argmax(1)
                            for a in (ds,right))
         pred.append(original)
+        if key == "cnn":
+            # Use the same held-out digit for the entire sequence of lecture figures.
+            sample = ds[12:13]
+            first = net[0](sample)
+            pooled = net[1:3](first)
+            maps = net[3:6](pooled)[0]
+            logits = net[-1](maps.flatten())
+            theta = net[-1].weight.reshape(10,16,7,7)
+            terms = (theta[3]-theta[5])*maps
+            by_channel = terms.sum((1,2))
+            j = int(by_channel.argmax())
+            muted = maps.clone()
+            muted[j].zero_()
+            new = net[-1](muted.flatten())
+            torch.testing.assert_close(logits[3]-logits[5]-new[3]+new[5], by_channel[j])
+            torch.testing.assert_close(logits[3]-logits[5], terms.sum()+net[-1].bias[3]-net[-1].bias[5])
+            patch = sample[0,0,19:22,14:17]
+            value = (patch*net[0].weight[0,0]).sum()+net[0].bias[0]
+            torch.testing.assert_close(first[0,0,20,15], value)
+            torch.testing.assert_close(pooled[0,0,10,7], first[0,0,20:22,14:16].relu().max())
+            print("index 12012, kernel 0, bias, patch, conv, pool",
+                  net[0].weight[0,0], float(net[0].bias[0]), patch,
+                  first[0,0,20:22,14:16], float(pooled[0,0,10,7]))
+            print("3 and 5 before/after muting channel", j, logits[[3,5]], new[[3,5]],
+                  "top class", int(logits.argmax()), int(new.argmax()), "contributions",by_channel)
+            def plate(name, values, low, high):
+                levels = (values.clamp(low,high)-low)/(high-low)
+                im = Image.fromarray((255*levels).round().byte().numpy())
+                im.resize((336,336),Image.Resampling.NEAREST).save(OUT / ("cnn-"+name+".png"))
+            plate("input", sample[0,0], 0,1)
+            plate("init", initial[0,0], -1.1,1.1)
+            plate("trained", first[0,0], -1.1,1.1)
+            plate("relu", first[0,0].relu(), 0,1.1)
+            plate("pool", pooled[0,0], 0,1.1)
+            for i in range(8):
+                plate(f"first-{i}",first[0,i].relu(),0,1.5)
+            for i in range(16):
+                plate(f"second-{i}",maps[i],0,3.5)
+            # Check the centre weight of channel zero by summing all spatial paths.
+            with torch.enable_grad():
+                feature = net[0](sample)
+                L = loss(net[1:](feature),truth[12:13])
+                grad_map, grad_filter = torch.autograd.grad(L,(feature,net[0].weight))
+                evidence = grad_map[0,0]*sample[0,0]
+            torch.testing.assert_close(evidence.sum(),grad_filter[0,0,1,1])
+            # Perturb one parameter in the intermediate result without changing the model.
+            step = -0.001 * evidence.sum()
+            probe = feature.detach().clone()
+            probe[0,0] += step * sample[0,0]
+            after = loss(net[1:](probe),truth[12:13])
+            print("centre gradient positive, negative, total, step, loss before and after",
+                  *[float(t) for t in (evidence.relu().sum(),evidence.clamp_max(0).sum(),evidence.sum(),step,L,after)])
+            for tag,layer in [("gradient", grad_map[0,0]),("terms",evidence)]:
+                print(tag,float(layer.min()),float(layer.max()))
+                peak=float(layer.abs().max())
+                plate(tag, layer,-peak,peak)
         if key == "mlp":
             # Trace a real hidden unit on validation sample 12017 (label 3).
             sample = ds[17:18]
