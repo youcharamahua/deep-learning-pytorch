@@ -14,9 +14,16 @@
 
 ### 第 1 讲　图像分类基础与神经网络模型
 
-[第一讲讲义（公开版 PDF）](ch01/handout.pdf) · [讲义源码](ch01/lecture.tex) · [课程排版模板](template/silicon.tex) · [手写数字实验](ch01/experiment.py) · [彩照与遮挡实验](ch01/rgb_demo.py)
+[第一讲实验与作业（Jupyter Notebook）](ch01/practice.ipynb) · [第一讲讲义（公开版 PDF）](ch01/handout.pdf) · [讲义源码](ch01/lecture.tex) · [课程排版模板](template/silicon.tex) · [手写数字实验](ch01/experiment.py) · [彩照与遮挡实验](ch01/rgb_demo.py)
 
 公开版保留示意图、数学推导与实验统计。学生包另含原始图片和预测样例。模板根据 Adriano Barbosa 的 [WMPAMS](https://cn.overleaf.com/latex/templates/modelo-artigo-i-workshop-de-matematica-pura-e-aplicada-de-ms/fnykvbyfqsrh)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）改编，重新设计了中文字体、标题区、徽标和页眉页脚。
+
+#### 运行第一讲实验
+
+1. 将学生包中的 `data/` 与 `ch01/` 放在同一层。需保留 `MNIST/raw/`、`examples/cat.jpg`、`oxford-pets/images/`、`oxford-pets/annotations/` 和 `weights/resnet18-f37072fd.pth`。公开仓库不含这些文件。
+2. 用 Jupyter 或 VS Code 打开 [practice.ipynb](ch01/practice.ipynb)，选择安装了 PyTorch、torchvision、NumPy、Pillow、Matplotlib、ipykernel 的内核。讲义示例以 PyTorch 2.7.1、torchvision 0.22.1 在 CPU 上复算。运行首格检查路径，接着顺序运行。实验不联网下载。
+3. 先观察默认结果，再按各节的提示改一个参数。1.5 节先训练三种模型，1.6 和 1.7 节沿用这些参数。重新训练后，需重跑对应的分析单元。
+4. 1.8 节默认用一个小型卷积网络演示训练流程。完成 `MyCatAndDogNet` 后，从定义该类的单元重新运行，确认输出为“学生网络”。快速模式只使用 256 张训练图和 96 张验证图。正式训练设 `quick = False`，最终确定方案后再设 `final_test = True`。
 
 <details>
 <summary>讲义编译与配图复算</summary>
